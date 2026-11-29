@@ -23,7 +23,7 @@ from unidecode import unidecode
 
 from src import language_names, payload_preview, webui_events
 from src.bbcode import BBCODE
-from src.book_extractors import normalize_book_title_separators
+from src.book_extractors import normalize_book_title_separators, title_with_series
 from src.console import logger, prompt_in_thread
 from src.cookie_auth import CookieAuthUploader, CookieValidator
 from src.get_desc import DescriptionBuilder
@@ -760,7 +760,7 @@ class BJShare:
                     series_index = legacy_match.group("index")
 
             if series:
-                title = f"{series}: {title}"
+                title = title_with_series(title, series)
             if series_index:
                 normalized_index = legacy_match.group("index") if legacy_match else series_index
                 # Recognize decimal legacy indices like "4.0" as integer-valued and normalize

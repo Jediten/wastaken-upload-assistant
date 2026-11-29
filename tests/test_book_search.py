@@ -557,3 +557,49 @@ async def test_openlibrary_isbn_lookup_adds_edition_language_and_narrator(tmp_pa
     assert data["narrator"] == "Tara Sample"
     assert (data["book_language"], data["book_language_iso"]) == ("English", "eng")
     assert data["publisher"] == "Fictional Audio"
+
+
+def _catalog(monkeypatch, *products, authors=("Mira Example",)):
+    """Serve products by title, and by author only when the author is one of theirs. Returns the (title, author) queries made."""
+    queries = []
+
+    def respond(request):
+        author = request.url.params.get("author")
+        if "audible" in request.url.host:
+            queries.append((request.url.params.get("title"), author))
+            return httpx.Response(200, json={"products": list(products) if author is None or author in authors else []})
+        return httpx.Response(200, json={"docs": []})
+
+    _mock_http(monkeypatch, respond)
+    return queries
+
+
+@pytest.mark.asyncio
+async def test_find_book_identifier_tries_each_name_of_an_author_tag_with_the_narrator(tmp_path, monkeypatch):
+    queries = _catalog(monkeypatch, _audible_product())
+    meta = Meta(audiobook=True, title="The Invented Debt", author="Mira Example/Tara Sample", basename_no_ext="The Invented Debt", unattended=True)
+
+    chosen = await find_book_identifier(meta, str(tmp_path), {}, duration_seconds=671 * 60.0)
+
+    assert chosen["asin"] == ASIN
+    assert queries == [("The Invented Debt", "Mira Example/Tara Sample"), ("The Invented Debt", "Mira Example")]
+
+
+@pytest.mark.asyncio
+async def test_find_book_identifier_reads_an_author_tag_that_holds_the_narrator(tmp_path, monkeypatch):
+    other_reading = _audible_product(asin="B0SRCH5678", narrators=[{"name": "Someone Else"}])
+    _catalog(monkeypatch, other_reading, _audible_product())
+    meta = Meta(audiobook=True, title="The Invented Debt", author="Tara Sample", basename_no_ext="The Invented Debt", unattended=True)
+
+    chosen = await find_book_identifier(meta, str(tmp_path), {}, duration_seconds=671 * 60.0)
+
+    assert chosen["asin"] == ASIN
+    assert chosen["author"] == "Mira Example"
+
+
+@pytest.mark.asyncio
+async def test_find_book_identifier_does_not_take_a_stranger_for_the_narrator(tmp_path, monkeypatch):
+    _catalog(monkeypatch, _audible_product())
+    meta = Meta(audiobook=True, title="The Invented Debt", author="Unknown Person", basename_no_ext="The Invented Debt", unattended=True)
+
+    assert await find_book_identifier(meta, str(tmp_path), {}, duration_seconds=671 * 60.0) is None

@@ -585,6 +585,9 @@ async def gather_book_prep(
         except Exception as ex:
             logger.debug(f"[yellow]Warning: Error extracting embedded book metadata: {ex}[/yellow]")
 
+    if meta.audiobook and not cli_overrides["title"]:
+        meta.title = strip_part_number(strip_track_title(meta.title, meta.filelist), videopath, meta.filelist)
+
     if meta.audiobook:
         selected_year = int(meta.manual_year) if cli_overrides["year"] else release_year or recorded_year or meta.year
         if selected_year:
@@ -905,13 +908,57 @@ async def gather_book_prep(
     if meta.book_series:
         meta.book_series = re.sub(r"\s*\[[^\]]*\]", "", meta.book_series).strip()
 
-    if meta.audiobook:
+    if meta.audiobook and not cli_overrides["title"]:
         meta.title = normalize_audiobook_title(meta.title, meta.book_series, meta.book_series_index)
     meta.title = normalize_book_title_separators(meta.title)
 
     detect_newspaper(meta)
     sanitize_book_language(meta)
     sanitize_book_author(meta)
+
+
+# What follows a series name without being a title of its own: "A LitRPG Progression Fantasy", "A Novel", "Book 1".
+_GENERIC_SUBTITLE_RE = re.compile(
+    r"(?:.*\b(?:litrpg|gamelit|progression fantasy)\b.*"
+    r"|(?:an?|the)\s+(?:\S+\s+){0,6}?novel(?:la)?(?:\s+of\s+.+)?"
+    r"|(?:book|vol(?:ume)?\.?|part|#)\s*(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten))",
+    re.IGNORECASE,
+)
+_PART_SUFFIX_RE = re.compile(r"(?P<base>.*?\D)??[\s._-]*\b(?:(?:part|pt|dis[ck]|cd)[\s._-]*)?0*(?P<number>\d{1,2})", re.IGNORECASE)
+
+
+_TRACK_TITLE_RE = re.compile(r"(?P<book>.+?)\s+[-\u2013\u2014]\s+\d{1,3}\s+[-\u2013\u2014]\s+.+")
+
+
+def strip_track_title(title: str, filelist: list[str]) -> str:
+    """Reduce a track's tag title, ``Book - 018 - Chapter name``, to the book when every file is named ``Book - NNN``."""
+    match = _TRACK_TITLE_RE.fullmatch(title.strip())
+    audio_files = [file for file in filelist if Path(file).suffix.lower() in AUDIOBOOK_EXTENSIONS]
+    if not match or len(audio_files) < 2:
+        return title
+    track_name = re.compile(rf"{re.escape(match['book'])}\s+[-\u2013\u2014]\s+\d{{1,3}}\b", re.IGNORECASE)
+    return match["book"] if all(track_name.match(Path(file).stem) for file in audio_files) else title
+
+
+def strip_part_number(title: str, videopath: str, filelist: list[str]) -> str:
+    """Drop the part number a tag title took from one file of a book split into numbered files.
+
+    The tags come from the largest file, so "Haunted 2" can be part 2 of "Haunted".
+    Only when the files are named alike and numbered 1 to N is the number a part number.
+    """
+    audio_files = [file for file in filelist if Path(file).suffix.lower() in AUDIOBOOK_EXTENSIONS]
+    parts = {file: match for file in audio_files if (match := _PART_SUFFIX_RE.fullmatch(Path(file).stem))}
+    if len(audio_files) < 2 or len(parts) != len(audio_files) or _is_chapter_title(title):
+        return title
+    if len({(match["base"] or "").strip(" ._-").casefold() for match in parts.values()}) != 1:
+        return title
+    if sorted(int(match["number"]) for match in parts.values()) != list(range(1, len(parts) + 1)):
+        return title
+    own = parts.get(videopath) or next((match for file, match in parts.items() if Path(file).name == Path(videopath).name), None)
+    tagged = _PART_SUFFIX_RE.fullmatch(title.strip())
+    if not own or not tagged or int(tagged["number"]) != int(own["number"]):
+        return title
+    return (tagged["base"] or "").rstrip(" ,:._-\u2013\u2014") or title
 
 
 def normalize_audiobook_title(title: str, series: str, series_index: str = "") -> str:
@@ -936,11 +983,13 @@ def normalize_audiobook_title(title: str, series: str, series_index: str = "") -
     # so "The Housemaid's Secret" and "Children of Dune" keep their full titles.
     separator = r"(?:\s*:\s*|\s+[-\u2013\u2014]\s+)"
     repeated_suffix = re.fullmatch(rf"(.+?){separator}{re.escape(series)}", title, re.IGNORECASE)
-    repeated_prefix = re.fullmatch(rf"{re.escape(series)}{separator}(.+)", title, re.IGNORECASE)
+    repeated_prefix = re.fullmatch(rf"({re.escape(series)}){separator}(.+)", title, re.IGNORECASE)
     if repeated_suffix:
         title = repeated_suffix.group(1).rstrip(" :-\u2013\u2014")
     elif repeated_prefix:
-        title = repeated_prefix.group(1).lstrip(" :-\u2013\u2014")
+        # A first book often shares its series name; what follows is then only a subtitle.
+        remainder = repeated_prefix.group(2).lstrip(" :-\u2013\u2014")
+        title = repeated_prefix.group(1) if _GENERIC_SUBTITLE_RE.fullmatch(remainder) else remainder
     if series_index:
         repeated_index = re.search(rf"\s+{re.escape(series_index)}$", title)
         if repeated_index:

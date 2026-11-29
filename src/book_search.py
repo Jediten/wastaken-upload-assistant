@@ -426,6 +426,33 @@ async def choose_book_candidate(meta: Meta, ranked: list[tuple[dict[str, Any], f
         logger.info(f"[red]Enter a number from 1 to {len(ranked)}, or press Enter.[/red]")
 
 
+async def _search_by_people(
+    titles: list[str], tag_author: str, narrator: str, domain: str, base_dir: str, *, author_confirmed: bool
+) -> tuple[list[dict[str, Any]], str, str, str]:
+    """Search again for an author tag that also names the narrator, or names only the narrator.
+
+    ``Author/Narrator`` is tried one name at a time. After that the title is
+    searched alone, keeping only recordings read by someone in the tag, unless
+    the folder name already confirms that the tag names the author.
+    Returns the candidates with the title, author and narrator to rank them by.
+    """
+    people = [name.strip() for name in re.split(r"[/;]", tag_author) if name.strip()]
+    if len(people) > 1:
+        for person in people:
+            for title in titles:
+                logger.info(f"[cyan]Searching catalogs for {title!r} by {person}...[/cyan]")
+                if candidates := await search_audible_catalog(title, person, domain, base_dir):
+                    return candidates, title, person, narrator or next(name for name in people if name != person)
+    for title in [] if author_confirmed else titles:
+        logger.info(f"[cyan]Searching catalogs for {title!r} read by {tag_author}...[/cyan]")
+        found = await search_audible_catalog(title, "", domain, base_dir)
+        if candidates := [
+            candidate for candidate in found if similarity(title, candidate.get("title")) >= 0.8 and _names_match("&".join(people), str(candidate.get("narrator") or "")) >= 0.8
+        ]:
+            return candidates, title, "", narrator or tag_author
+    return [], titles[-1], tag_author, narrator
+
+
 async def find_book_identifier(meta: Meta, base_dir: str, config: dict[str, Any] | None, *, duration_seconds: float | None = None) -> dict[str, Any] | None:
     """Search the catalogs for the book described by the files and return the chosen candidate.
 
@@ -461,6 +488,10 @@ async def find_book_identifier(meta: Meta, base_dir: str, config: dict[str, Any]
         candidates.extend(await search_openlibrary_editions(title, author, base_dir, audiobook=bool(meta.audiobook)))
         if candidates:
             break
+    if not candidates and meta.audiobook and tag_author:
+        author_confirmed = any(_names_match(tag_author, folder_author) >= 0.8 for folder_author in (readings[0][0], title_first[0]))
+        titles = list(dict.fromkeys(query for query, _ in queries))
+        candidates, title, author, narrator = await _search_by_people(titles, tag_author, narrator, domain, base_dir, author_confirmed=author_confirmed)
     if not candidates:
         logger.info(f"[yellow]No catalog match for {title!r}; continuing with embedded metadata.[/yellow]")
         return None

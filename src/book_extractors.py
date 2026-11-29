@@ -28,6 +28,18 @@ def normalize_book_title_separators(title: str) -> str:
     return title
 
 
+def title_names_series(title: str, series: str) -> bool:
+    """Whether a title is the series name, or starts with it before a colon or spaced dash."""
+    series = series.strip()
+    return bool(series and re.match(rf"{re.escape(series)}(?:\s*$|\s*:|\s+[-\u2013\u2014]\s)", title.strip(), re.IGNORECASE))
+
+
+def title_with_series(title: str, series: str) -> str:
+    """``Series: Title``, or the title alone when it already names the series."""
+    title, series = title.strip(), series.strip()
+    return title if not series or title_names_series(title, series) else f"{series}: {title}"
+
+
 def normalize_series_index(value: str) -> str:
     """Drop a trailing .0 from a series index ("5.0" -> "5"), keeping "5.5"/"0.5"."""
     try:

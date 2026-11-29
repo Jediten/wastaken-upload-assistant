@@ -11,6 +11,7 @@ import cli_ui
 import guessit
 
 from src import webui_events
+from src.book_extractors import title_names_series
 from src.cleanup import cleanup_manager
 from src.console import logger
 from src.meta import Meta
@@ -293,7 +294,7 @@ class NameManager:
         author = meta.author.strip()
         publisher = meta.publisher.strip()
         title = meta.title.strip()
-        book_series = f"{meta.book_series.strip()}:" if meta.book_series else ""
+        book_series = f"{meta.book_series.strip()}:" if meta.book_series and not title_names_series(title, meta.book_series) else ""
         book_series_index = meta.book_series_index
         year = str(meta.year).strip() if meta.year is not None else ""
 

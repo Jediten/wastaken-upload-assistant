@@ -16,6 +16,7 @@ from langcodes.tag_parser import LanguageTagError
 from rich.markup import escape
 
 from src import language_names, payload_preview
+from src.book_extractors import title_with_series
 from src.console import logger
 from src.cookie_auth import CookieAuthUploader, CookieValidator
 from src.get_desc import DescriptionBuilder, html_to_bbcode
@@ -593,8 +594,7 @@ class BrasilTracker:
 
     def get_titles(self, meta: Meta) -> tuple[str, str]:
         if meta.category == "BOOK":
-            title = f"{meta.book_series.strip()}: " if meta.book_series else ""
-            title += meta.title.strip()
+            title = title_with_series(meta.title, meta.book_series or "")
             title += f" {meta.book_series_index.strip()}" if meta.book_series_index else ""
             return self.common.portuguese_title_capitalization(title), ""
 
