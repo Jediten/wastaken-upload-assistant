@@ -267,7 +267,7 @@ config: dict[str, Any] = {
         "prowlarr_api_key": "",
         # --- IMAGE HOSTING ---
         # Order of image hosts, with the primary host first and backups after it.
-        # Available image hosts: catbox, dalexni, imgbb, imgbox, lensdump, lostimg, luminapix, midnightscene, onlyimage, passtheimage, pixhost, ptscreens, seedpool_cdn, sharex, thrimg, utppm, zipline
+        # Available image hosts: catbox, dalexni, freeimage, imgbb, imgbox, lensdump, lostimg, luminapix, midnightscene, onlyimage, passtheimage, pixhost, ptscreens, seedpool_cdn, sharex, thrimg, utppm, zipline
         "img_host_1": "",
         "img_host_2": "",
         "img_host_3": "",
@@ -288,6 +288,9 @@ config: dict[str, Any] = {
         # Optional Catbox userhash. Leave blank for anonymous uploads.
         "catbox_userhash": "",
         "dalexni_api": "",
+        # freeimage.host API key from your own account (https://freeimage.host/api).
+        # Uploads are public and freeimage.host does not guarantee they stay online.
+        "freeimage_api": "",
         "imgbb_api": "",
         "lensdump_api": "",
         "lostimg_api": "",
@@ -727,8 +730,8 @@ config: dict[str, Any] = {
             "cli_alias": "ASC",
             # Instead of using the tracker acronym for folder name when sym/hard linking, you can use a custom name
             "link_dir_name": "",
-            # Cookies required (export from https://amigos-share.club to data/cookies/AMIGOSSHARE.txt).
-            # See: https://github.com/wastaken7/Upload-Assistant/blob/development/docs/example-config.md#how-to-export-cookies
+            # Generate your API key at Configurações > Integrações, with the search, download and upload permissions.
+            "api_key": "",
             # The torrent is downloaded from the site after the upload; the announce URL (with your passkey) is
             # used for the private torrent that is sent, and is seeded if that download fails.
             "announce_url": "",

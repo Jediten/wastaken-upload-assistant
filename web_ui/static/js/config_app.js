@@ -724,7 +724,7 @@ const CONFIG_HEADING_LABELS = {
 
 const CONFIG_HEADING_DESCRIPTIONS = {
   "WEBUI SETTINGS":
-    "Control uploads when their browser disconnects. Saved changes apply to newly started uploads. Set the prompt timeout to 0 to wait indefinitely.",
+    "Choose what UA records for Stats and History. Changes to browser disconnect behavior and prompt timeout apply to newly started WebUI uploads.",
   "EXTERNAL TOOL PATHS":
     "Optional executable overrides. Leave fields blank to use automatically managed tools or executables on the system PATH. Check Tools detects their availability without downloading or installing anything.",
   "PROWLARR CREDENTIAL FALLBACK":
@@ -971,6 +971,7 @@ const DISPLAY_LABEL_OVERRIDES = {
   processLimit: "Process Limit",
   dalexni_api: "Dalexni API Key",
   catbox_userhash: "Catbox Userhash (optional)",
+  freeimage_api: "freeimage.host API Key",
   imgbb_api: "ImgBB API Key",
   lensdump_api: "LensDump API Key",
   lostimg_api: "LostImg API Key",
@@ -1252,6 +1253,7 @@ const INLINE_FIELD_HELP = {
 
 const imageHostApiKeys = {
   catbox: ["catbox_userhash"],
+  freeimage: ["freeimage_api"],
   imgbb: ["imgbb_api"],
   lensdump: ["lensdump_api"],
   lostimg: ["lostimg_api"],
@@ -1283,6 +1285,7 @@ const REDUNDANT_IMAGE_HOST_API_HELP_KEYS = new Set([
 const IMAGE_HOST_LABELS = {
   catbox: "Catbox",
   dalexni: "Dalexni",
+  freeimage: "freeimage.host",
   imgbb: "ImgBB",
   imgbox: "Imgbox",
   lensdump: "LensDump",
