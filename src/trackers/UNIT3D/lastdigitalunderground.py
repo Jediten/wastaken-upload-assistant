@@ -4,7 +4,7 @@ from typing import Any, cast
 
 from rich.markup import escape
 
-from src import language_names
+from src import language_names, payload_preview
 from src.console import logger
 from src.languages import languages_manager
 from src.meta import Meta
@@ -28,8 +28,9 @@ class LastDigitalUnderground(UNIT3D):
     upload_url = f"{base_url}/api/torrents/upload"
     search_url = f"{base_url}/api/torrents/filter"
     torrent_url = f"{base_url}/torrents/"
-    supported_categories = ("TV", "MOVIE", "BOOK")
+    supported_categories = ("TV", "MOVIE", "BOOK", "XXX")
     tracker_urls = ("theldu.to",)
+    cover_max_size = 10240 * 1024
 
     def __init__(self, config: Config) -> None:
         super().__init__(config, tracker_name="LASTDIGITALUNDERGROUND")
@@ -50,6 +51,7 @@ class LastDigitalUnderground(UNIT3D):
             "MUSIC": "3",
             "EBOOK": "7",
             "AUDIOBOOK": "34",
+            "XXX": "30",
         }
         if mapping_only:
             return cat_map
@@ -61,6 +63,8 @@ class LastDigitalUnderground(UNIT3D):
             resolved_category = "AUDIOBOOK" if meta.audiobook else "EBOOK"
 
         category_id = cat_map.get(resolved_category, "0")
+        if resolved_category == "XXX":
+            return {"category_id": category_id}
 
         if "hentai" in genres.lower():
             category_id = "10"
@@ -153,11 +157,53 @@ class LastDigitalUnderground(UNIT3D):
 
         return {"type_id": val}
 
+    async def get_additional_data(self, meta: Meta) -> dict[str, str]:
+        data = await super().get_additional_data(meta)
+
+        if meta.category == "BOOK":
+            if meta.audiobook:
+                asin = str(meta.asin or meta.book_asin or "").strip().upper()
+                if re.fullmatch(r"B[A-Z0-9]{9}", asin):
+                    data["asin"] = asin
+            else:
+                isbn = re.sub(r"[^0-9Xx]", "", str(meta.isbn or meta.book_isbn or "")).upper()
+                if len(isbn) in (10, 13):
+                    data["isbn"] = isbn
+
+        # "scenes/ID" -> "ID"
+        tpdb = str(meta.tpdb_id or "").rpartition("/")[2].strip()
+        if tpdb:
+            data["tpdb"] = tpdb
+
+        return data
+
+    async def get_payload_specs(self, meta: Meta) -> dict[str, payload_preview.Spec]:
+        specs = await super().get_payload_specs(meta)
+        specs.update(
+            {
+                "isbn": payload_preview.text("ISBN"),
+                "asin": payload_preview.text("ASIN"),
+                "tpdb": payload_preview.text("ThePornDB ID"),
+            }
+        )
+        return specs
+
+    async def get_additional_files(self, meta: Meta) -> dict[str, tuple[str, bytes, str]]:
+        files = await super().get_additional_files(meta)
+        files.pop("torrent-banner", None)
+        # LDU takes one poster in a field named cover, and rejects the upload if it is over 10240 KB
+        cover = files.pop("torrent-cover", None)
+        if cover and len(cover[1]) <= self.cover_max_size:
+            files["cover"] = cover
+        return files
+
     async def get_name(self, meta: Meta) -> dict[str, str]:
         if meta.manual_name is not None:
             return {"name": meta.manual_name.strip()}
 
         ldu_name = meta.name
+        if meta.category == "XXX":
+            return {"name": ldu_name}
         cat_id = (await self.get_category_id(meta))["category_id"]
         non_eng = False
         non_eng_audio = False
