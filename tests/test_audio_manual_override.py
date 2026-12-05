@@ -1,3 +1,6 @@
+import ast
+from pathlib import Path
+
 import pytest
 
 from src.args import Args
@@ -33,3 +36,26 @@ def test_audio_spectrogram_flag_still_parses() -> None:
 
     assert meta.audio_spectrogram is True  # noqa: S101
     assert meta.manual_audio is None  # noqa: S101
+
+
+def _calls(node: ast.AST, method: str) -> bool:
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == method for n in ast.walk(node))
+
+
+def test_prep_applies_manual_audio_after_every_detection() -> None:
+    """--audio only reaches the release name if prep applies it right after detecting the audio."""
+    source = Path(__file__).resolve().parents[1] / "src" / "prep_helpers.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    detections = 0
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if not isinstance(body, list):
+            continue
+        for index, statement in enumerate(body):
+            if not isinstance(statement, ast.Assign) or not _calls(statement, "get_audio_v2"):
+                continue
+            detections += 1
+            following = body[index + 1] if index + 1 < len(body) else None
+            assert following is not None and _calls(following, "apply_manual_audio"), f"line {statement.lineno}"  # noqa: S101
+
+    assert detections >= 1  # noqa: S101
