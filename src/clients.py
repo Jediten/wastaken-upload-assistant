@@ -331,7 +331,8 @@ class Clients(QbittorrentClientMixin, RtorrentClientMixin, DelugeClientMixin, Tr
                     try:
                         candidate = Torrent.read(key)
                         infohash = candidate.infohash
-                    except Exception:
+                    except Exception as error:
+                        logger.debug(f"[yellow]Skipping unreadable .torrent {torrent_file}: {error}[/yellow]")
                         continue
                     if expected_size and candidate.size and int(candidate.size) != int(expected_size):
                         continue

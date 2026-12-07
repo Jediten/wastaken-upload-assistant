@@ -813,9 +813,7 @@ class BJShare:
             return payload_preview.Later(payload_preview.DESCRIPTION_NOTE)
         builder = DescriptionBuilder(self.tracker, self.config, "pt-BR")
         meta.episode_tmdb_data = self.episode_tmdb_data
-        signature = (
-            f"[align=right][url=https://github.com/Jediten/wastaken-upload-assistant][size=1]Compartilhado com {meta.ua_name} {meta.current_version} (fork)[/size][/url][/align]"
-        )
+        signature = f"[align=right][url=https://github.com/Jediten/wastaken-upload-assistant][size=1]Compartilhado com {meta.ua_name} {meta.current_version} (fork)[/size][/url][/align]"
         sheet_links = self.get_animated_sheet_links(meta)
 
         description = await builder.general_description_generator(

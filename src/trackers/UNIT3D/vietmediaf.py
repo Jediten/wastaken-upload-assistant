@@ -23,9 +23,7 @@ class VietMediaF(UNIT3D):
     tracker_urls = (base_url,)
     allowed_bloated_audio_languages = ("vi", "tiếng việt", "tieng viet")
 
-    _vmf_tag_pattern = re.compile(
-        r"(?<![A-Za-z0-9])(?:ViE(?:[ .-]+(?P<dub>(?i:DUB)))?|(?P<casefolded_dub>(?i:VIE[ .-]+DUB)))(?![A-Za-z0-9])"
-    )
+    _vmf_tag_pattern = re.compile(r"(?<![A-Za-z0-9])(?:ViE(?:[ .-]+(?P<dub>(?i:DUB)))?|(?P<casefolded_dub>(?i:VIE[ .-]+DUB)))(?![A-Za-z0-9])")
     _resolution_pattern = re.compile(r"(?<![A-Za-z0-9])(?:8640p|4320p|2160p|1440p|1080[pi]|720p|576[pi]|480[pi]|8K|4K)(?![A-Za-z0-9])", re.IGNORECASE)
     _resolution_anchor_pattern = re.compile(r"(?<![A-Za-z0-9])(?:8640p|4320p|2160p|1440p|1080[pi]|720p|576[pi]|480[pi])(?![A-Za-z0-9])", re.IGNORECASE)
     _resolution_alias_anchor_pattern = re.compile(

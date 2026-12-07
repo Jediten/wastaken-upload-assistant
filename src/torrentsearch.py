@@ -19,7 +19,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -58,7 +57,7 @@ def feature_enabled(config: dict[str, Any]) -> bool:
     return bool(_default_cfg(config).get("search_trackers_for_torrent", True))
 
 
-def _selected_tracker_names(meta: Meta, config: dict[str, Any]) -> list[str]:
+def _selected_tracker_names(config: dict[str, Any]) -> list[str]:
     """Every tracker to search, de-duplicated and upper-cased.
 
     Defaults to the trackers you are actually ON — every tracker whose config
@@ -105,7 +104,7 @@ def _local_total_size(meta: Meta) -> int:
     total = 0
     for path in cast("list[str]", meta.filelist or []):
         try:
-            total += os.path.getsize(path)
+            total += Path(path).stat().st_size
         except OSError:
             return 0
     return total
@@ -117,7 +116,7 @@ def _size_is_plausible(candidate_size: Any, local_size: int, tolerance: float) -
         return True  # unknown local size; let the layout check decide
     try:
         size = int(candidate_size)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return True  # tracker did not report a usable size; don't exclude it
     if size <= 0:
         return True
@@ -207,14 +206,14 @@ async def find_torrent_on_trackers(meta: Meta, config: dict[str, Any], client: C
         logger.debug("[torrentsearch] no local filelist yet; leaving torrent creation to mkbrr")
         return None
 
-    tracker_names = _selected_tracker_names(meta, config)
+    tracker_names = _selected_tracker_names(config)
     if not tracker_names:
         return None
 
     default = _default_cfg(config)
     try:
         tolerance = float(default.get("search_torrent_size_tolerance", 0.0) or 0.0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         tolerance = 0.0
     local_size = _local_total_size(meta)
     local_count = len(filelist) + len(cast("list[str]", meta.subtitle_files or []))
@@ -238,7 +237,7 @@ async def find_torrent_on_trackers(meta: Meta, config: dict[str, Any], client: C
                 count_penalty = 0 if (local_count and file_count == local_count) else 1
                 try:
                     size_gap = abs(int(entry.get("size") or 0) - local_size)
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     size_gap = local_size or 0
                 return (count_penalty, size_gap)
 

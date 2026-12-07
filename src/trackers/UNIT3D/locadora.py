@@ -121,7 +121,9 @@ class Locadora(UNIT3D):
         return {"mediainfo": mediainfo}
 
     async def get_description(self, meta: Meta) -> dict[str, str]:
-        signature = f"[right][url=https://github.com/Jediten/wastaken-upload-assistant][size=4]Compartilhado com {meta.ua_name} {meta.current_version} (fork)[/size][/url][/right]"
+        signature = (
+            f"[right][url=https://github.com/Jediten/wastaken-upload-assistant][size=4]Compartilhado com {meta.ua_name} {meta.current_version} (fork)[/size][/url][/right]"
+        )
         return {
             "description": await DescriptionBuilder(self.tracker, self.config, "pt-BR").general_description_generator(
                 meta,
