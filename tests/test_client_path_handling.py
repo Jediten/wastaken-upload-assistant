@@ -17,6 +17,7 @@ from src.clients import Clients
 from src.meta import Meta
 from src.torrent_clients.path_utils import coerce_str_list, is_path_under, map_save_path, single_file_content_path, tracker_directory
 from src.torrent_clients.qbittorrent import _link_torrent_files, create_cross_seed_links
+from src.torrent_clients.rtorrent import rtorrent_quote
 
 
 @pytest.mark.asyncio
@@ -298,6 +299,13 @@ def test_rtorrent_coerce_str_list_parses_stringified_paths() -> None:
     assert coerce_str_list("['/local', '/remote']") == ["/local", "/remote"]
 
 
+def test_rtorrent_quote_keeps_a_release_name_with_spaces_in_one_value() -> None:
+    path = "/downloads/Example Film (2026) (2160p WEB-DL H265 DV HDR DDP Atmos 5.1 English - TESTGROUP)"
+
+    assert rtorrent_quote(path) == f'"{path}"'
+    assert rtorrent_quote('/media/"Quoted" \\ Name') == '"/media/\\"Quoted\\" \\\\ Name"'
+
+
 def test_rtorrent_keeps_multifile_release_directory_as_base(tmp_path: Path) -> None:
     for category in ("BOOK", "GAME"):
         release_dir = tmp_path / category
@@ -347,7 +355,87 @@ def test_rtorrent_keeps_multifile_release_directory_as_base(tmp_path: Path) -> N
                 "TRACKER",
             )
 
-        assert start_verbose.call_args.args[2] == f"d.directory_base.set={release_dir}"
+        assert start_verbose.call_args.args[2] == f"d.directory_base.set={rtorrent_quote(str(release_dir))}"
+
+
+@pytest.mark.parametrize("in_folder", [False, True])
+def test_deluge_seeds_a_folder_wrapped_single_file_in_place(tmp_path: Path, in_folder: bool) -> None:
+    folder, video, torrent = wrapped_episode(tmp_path, in_folder=in_folder)
+    deluge = Mock(connected=True)
+    client = {"deluge_url": "localhost", "deluge_port": "58846", "deluge_user": "user", "deluge_pass": "pass"}
+    with patch("src.torrent_clients.deluge.DelugeRPCClient", return_value=deluge):
+        Clients({}).deluge(str(folder if in_folder else video), str(tmp_path / "wrapped.torrent"), torrent, str(tmp_path), str(tmp_path), client, [str(video)])
+
+    options = deluge.call.call_args.args[3]
+    if in_folder:
+        assert options == {"seed_mode": True, "download_location": folder.parent.as_posix()}
+    else:
+        assert options == {"seed_mode": True, "download_location": folder.as_posix(), "mapped_files": {0: video.name}}
+
+
+@pytest.mark.parametrize("in_folder", [False, True])
+def test_transmission_seeds_a_folder_wrapped_single_file_in_place(tmp_path: Path, in_folder: bool) -> None:
+    folder, video, torrent = wrapped_episode(tmp_path, in_folder=in_folder)
+    transmission = Mock()
+    client = {"transmission_protocol": "http", "transmission_host": "localhost", "transmission_port": "9091", "transmission_username": "", "transmission_password": ""}
+    with patch("src.torrent_clients.transmission.transmission_rpc.Client", return_value=transmission):
+        Clients({}).transmission(str(folder if in_folder else video), torrent, str(tmp_path), str(tmp_path), client, Meta({"filelist": [str(video)]}))
+
+    download_dir = transmission.add_torrent.call_args.kwargs["download_dir"]
+    if in_folder:
+        assert download_dir == folder.parent.as_posix()
+        assert sorted(path.name for path in folder.iterdir()) == [video.name]
+    else:
+        assert download_dir == folder.as_posix()
+        assert (folder / EPISODE / video.name).samefile(video)
+
+
+def test_deluge_and_transmission_map_a_torrent_folder_that_is_the_local_path(tmp_path: Path) -> None:
+    folder, video, torrent = wrapped_episode(tmp_path, in_folder=True)
+    deluge = Mock(connected=True)
+    transmission = Mock()
+    deluge_client = {"deluge_url": "localhost", "deluge_port": "58846", "deluge_user": "user", "deluge_pass": "pass"}
+    transmission_client = {
+        "transmission_protocol": "http",
+        "transmission_host": "localhost",
+        "transmission_port": "9091",
+        "transmission_username": "",
+        "transmission_password": "",
+    }
+    with (
+        patch("src.torrent_clients.deluge.DelugeRPCClient", return_value=deluge),
+        patch("src.torrent_clients.transmission.transmission_rpc.Client", return_value=transmission),
+    ):
+        Clients({}).deluge(str(folder), str(tmp_path / "wrapped.torrent"), torrent, str(folder), f"/remote/{EPISODE}", deluge_client, [str(video)])
+        Clients({}).transmission(str(folder), torrent, str(folder), f"/remote/{EPISODE}", transmission_client, Meta({"filelist": [str(video)]}))
+
+    assert deluge.call.call_args.args[3]["download_location"] == "/remote"
+    assert transmission.add_torrent.call_args.kwargs["download_dir"] == "/remote"
+
+
+def test_rtorrent_seeds_a_folder_wrapped_loose_file_from_its_directory(tmp_path: Path) -> None:
+    downloads, video, torrent = wrapped_episode(tmp_path, in_folder=False)
+    start_verbose = Mock()
+    rtorrent_server = SimpleNamespace(load=SimpleNamespace(start_verbose=start_verbose))
+    meta = Meta({"category": "TV", "filelist": [str(video)], "path": str(video)})
+    with (
+        patch("src.torrent_clients.rtorrent.xmlrpc.client.Server", return_value=rtorrent_server),
+        patch("src.torrent_clients.rtorrent.time.sleep"),
+    ):
+        Clients({}).rtorrent(
+            str(video),
+            str(tmp_path / "wrapped.torrent"),
+            torrent,
+            meta,
+            str(tmp_path),
+            str(tmp_path),
+            {"linking": None, "rtorrent_label": None, "rtorrent_url": "https://rtorrent.invalid"},
+            "TRACKER",
+        )
+
+    assert start_verbose.call_args.args[2] == f"d.directory_base.set={downloads.as_posix()}"
+    resume = bencode.bread(start_verbose.call_args.args[1])
+    assert len(resume["libtorrent_resume"]["files"]) == 1
 
 
 @pytest.mark.parametrize("in_folder", [False, True])
