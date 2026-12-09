@@ -1,18 +1,19 @@
 # Upload Assistant © 2025 Audionut & wastaken7 — Licensed under UAPL v1.0
 import asyncio
 import re
-from pathlib import Path
 from typing import Any, cast
 
 import httpx
 
 from src.console import logger
+from src.get_name import build_name_components
 from src.languages import languages_manager
 from src.meta import Meta
 from src.slot_rules.trackers.seedcore import SLOT_DECISION_KEY, site_decision
 from src.torrent_folder import select_folder_variant
 from src.tracker_images import get_tracker_image_collection
 from src.trackers.common import Common
+from src.trackers.naming import BLU_NAME_RULES, build_video_name, with_imdb_title
 from src.trackers.UNIT3D import UNIT3D, ParamsList
 
 TYPE_IDS = {
@@ -77,6 +78,7 @@ _ARCHIVE = re.compile(r"\.(?:rar|r\d{2}|zip|7z|tar|gz|bz2|xz)$", re.IGNORECASE)
 _DOCUMENTARY = re.compile(r"\bdocu(?:mentary)?\b", re.IGNORECASE)
 _YOUTUBE_ID = re.compile(r"(?:v=|youtu\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})")
 _JOINED_CHANNELS = re.compile(r"\b(DDP|DD|AAC|FLAC|OPUS|AC3|EAC3) (\d\.\d)\b", re.IGNORECASE)
+_MIN_BITRATE = {"1080p": 3_000_000, "1080i": 3_000_000, "2160p": 8_000_000, "4320p": 8_000_000}
 
 
 def _dotted(name: str) -> str:
@@ -100,6 +102,28 @@ def _language_set(values: object) -> set[str]:
     if not isinstance(values, list):
         return set()
     return {str(value).strip().lower() for value in cast(list[object], values)}
+
+
+def _bitrate(track: dict[str, Any], key: str) -> int:
+    try:
+        return int(float(str(track.get(key) or 0)))
+    except ValueError:
+        return 0
+
+
+def _video_bitrate(meta: Meta) -> int:
+    """Video bit rate, or the overall bit rate when the video track has none."""
+    mediainfo: object = meta.mediainfo
+    media: object = cast(dict[str, Any], mediainfo).get("media") if isinstance(mediainfo, dict) else None
+    tracks: object = cast(dict[str, Any], media).get("track") if isinstance(media, dict) else None
+    if not isinstance(tracks, list):
+        return 0
+    found = [cast(dict[str, Any], track) for track in cast(list[object], tracks) if isinstance(track, dict)]
+    video = next((track for track in found if track.get("@type") == "Video"), None)
+    general = next((track for track in found if track.get("@type") == "General"), None)
+    if video is not None and _bitrate(video, "BitRate"):
+        return _bitrate(video, "BitRate")
+    return _bitrate(general, "OverallBitRate") if general is not None else 0
 
 
 def _genres(meta: Meta) -> str:
@@ -127,7 +151,7 @@ class SeedCore(UNIT3D):
         "0neshot", "1337x", "1XBET", "24xHD", "300MB", "300MB Movies", "41RGB", "AceAres", "AFG", "AhmadDev", "Anime.Chap", "Anime.Land",
         "Anime.Time", "AnimeDynastyEN", "AnimeKuro", "AnimeRG", "Animesubs", "AnimeTR", "Anitsu", "AniVoid", "AnoZu", "AppleTor", "ArataEnc",
         "AROMA", "AZAZE", "BakedFish", "BARC0DE", "BAUCKLEY", "beAst", "BEN.THE.MEN", "BlackLuster", "Bolly4u", "BONE", "bonkai77", "BRiNK",
-        "C1NEM4", "CameEsp", "Cat66", "CDDHD", "CHD", "Cinemaluxe", "CLEANUP", "Cleo", "CMRG", "COLLECTiVE", "Commie", "CREATiVE24", "CrEwSaDe",
+        "C1NEM4", "CameEsp", "Cat66", "CDDHD", "CHD", "Cinemaluxe", "CLEANUP", "Cleo", "CMRG", "COLLECTiVE", "CREATiVE24", "CrEwSaDe",
         "CTFOH", "DaddySubs", "DARKFLiX", "DBArabic", "DeadFish", "DepraveD", "DKB", "DsunS", "EliteMovieRG", "EMBER", "Emmid", "Erai-raws",
         "ETRG", "ETTV", "EuReKA", "EVO", "ExREN", "ExtraTorrentRG", "EZTV", "FaNGDiNG0", "Feranki1980", "FGT", "Filmyzilla", "FunArts",
         "GalaxyRG", "GalaxyTV", "Ganool", "GERMini", "GHOSTS", "GPTHD", "Hakata.Ramen", "Hall_of_C", "Hatsuyuki", "HAV1T", "HDHUB4U", "HDTime",
@@ -139,7 +163,7 @@ class SeedCore(UNIT3D):
         "Pahe.in", "PATOMiEL", "phazer11", "Plex.Friendly", "PnPSubs", "Polarwindz", "PRODJi", "PSA", "PSArips", "PuyaSubs", "QxR", "Rando235",
         "RARBG", "RARBG.COM", "RARTV", "RBG", "READ.NOTE", "ReinForce", "RiffTrax", "RightShiftBy2", "Rip.Time", "RMTeam", "RMTeamX", "RU4HD",
         "RZeroX", "Samir755", "SanKyuu", "SANTi", "SasukeducK", "sekkusu&ok", "ShAaNiG", "ShieldBearer", "shincaps", "Silence", "SkymoviesHD",
-        "Sokudo", "SpaceFish", "SPHD", "SPWEB", "StrayGods", "STUTTERSHIT", "SubsPlease", "Suki.Desu", "SWTYBLZ", "SyncUP", "Taengoo", "Tamilmv",
+        "Sokudo", "SpaceFish", "SPHD", "SPWEB", "StrayGods", "STUTTERSHIT", "Suki.Desu", "SWTYBLZ", "SyncUP", "Taengoo", "Tamilmv",
         "TamilRockers", "TARTAR", "TeamTurquoize", "TeeWee", "TEKNO3D", "Tenrai.Sensei", "TERMiNAL", "TGx", "Tigole", "ToonsHub", "TorrentGalaxy",
         "Tsundere-Raws", "UNBIASED", "UTR", "Valenciano", "Vegamovies", "VIDEOHOLE", "VipapkStudios", "VISIONPLUSHDR", "VISIONPLUSHDR1000", "VXT",
         "Vyndros", "Wardevil", "WiKi", "Will1869", "worldmkv", "WtF.Anime", "Yabai_Desu_NeRandomRemux", "YakuboEncodes", "YIFY", "youshikibi",
@@ -196,20 +220,15 @@ class SeedCore(UNIT3D):
         key = type if type in TYPE_IDS else await self.type_key(meta)
         return {"type_id": TYPE_IDS[key]}
 
-    def release_name(self, meta: Meta) -> str:
-        """The release's own name with dots, or Upload Assistant's name as a fallback."""
-        original = (meta.scene_name or meta.basename_no_ext or "").strip()
-        if not meta.scene_name and meta.isdir and not meta.tv_pack and meta.episode and len(meta.filelist) == 1:
-            original = Path(meta.filelist[0]).stem.strip()
-        tag = (meta.tag or "").strip()
-        if original and tag and original.casefold().endswith(tag.casefold()):
-            return _dotted(original)
-        return _scene_style(meta.name or original)
+    @staticmethod
+    def original_name(meta: Meta) -> str:
+        return (meta.scene_name or meta.basename_no_ext or "").strip()
 
     async def get_name(self, meta: Meta) -> dict[str, str]:
         if meta.manual_name is not None:
             return {"name": meta.manual_name.strip()}
-        name = self.release_name(meta)
+        built = await build_video_name(meta, BLU_NAME_RULES, self.tracker, with_imdb_title(meta, build_name_components(meta)))
+        name = _scene_style(built or meta.name or self.original_name(meta))
         audio, _subtitles = await self.romanian_tracks(meta)
         if audio and not self.romanian_production(meta) and (meta.original_language or "") != "ro" and "rodubbed" not in name.casefold():
             tag = (meta.tag or "").strip()
@@ -269,8 +288,8 @@ class SeedCore(UNIT3D):
 
     async def get_additional_checks(self, meta: Meta) -> bool:
         passed = True
-        release = self.release_name(meta)
-        tokens = {token for token in re.split(r"[.\s_\-\[\]()]+", release.upper()) if token}
+        names = (self.original_name(meta), (await self.get_name(meta))["name"])
+        tokens = {token for name in names for token in re.split(r"[.\s_\-\[\]()]+", name.upper()) if token}
         if tokens & _REJECTED_SOURCES:
             logger.info(f"{self.tracker}: [bold red]CAM, TS, telesync, telecine and screener sources are rejected.[/bold red]")
             passed = False
@@ -285,6 +304,11 @@ class SeedCore(UNIT3D):
             passed = False
         if int(meta.screens or 0) < SCREENSHOTS:
             logger.info(f"{self.tracker}: [bold red]SeedCore holds back uploads with fewer than {SCREENSHOTS} screenshots (configured {meta.screens}).[/bold red]")
+            passed = False
+        minimum = _MIN_BITRATE.get(str(meta.resolution or ""))
+        bitrate = 0 if meta.is_disc else _video_bitrate(meta)
+        if minimum and bitrate and bitrate < minimum:
+            logger.info(f"{self.tracker}: [bold red]Video bit rate {bitrate / 1_000_000:.1f} Mb/s is below the {minimum // 1_000_000} Mb/s minimum.[/bold red]")
             passed = False
         return passed
 
