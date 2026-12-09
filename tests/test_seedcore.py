@@ -23,7 +23,22 @@ def tracker(**options: Any) -> SeedCore:
 
 def video(**fields: Any) -> Meta:
     """A checked release: English audio and no subtitles unless the test says otherwise."""
-    values: dict[str, Any] = {"category": "MOVIE", "resolution": "1080p", "type": "WEBDL", "language_checked": True, "audio_languages": ["English"], "subtitle_languages": []}
+    values: dict[str, Any] = {
+        "category": "MOVIE",
+        "title": "Film",
+        "year": 2024,
+        "resolution": "1080p",
+        "type": "WEBDL",
+        "source": "WEB",
+        "audio": "DD+ 5.1",
+        "video_codec": "AVC",
+        "video_encode": "H.264",
+        "tag": "-GRP",
+        "original_language": "en",
+        "language_checked": True,
+        "audio_languages": ["English"],
+        "subtitle_languages": [],
+    }
     values.update(fields)
     return Meta(**values)
 
@@ -98,51 +113,56 @@ def test_resolution_ids(resolution, expected):
     assert asyncio.run(tracker().get_resolution_id(video(resolution=resolution)))["resolution_id"] == expected
 
 
+GLADIATOR = {"title": "Gladiator II", "resolution": "2160p", "service": "AMZN", "video_encode": "H.265", "tag": "-FLUX"}
+
+
 @pytest.mark.parametrize(
     ("fields", "expected"),
     [
         (
-            {"basename_no_ext": "Gladiator.II.2024.2160p.AMZN.WEB-DL.DDP5.1.H.265-FLUX", "tag": "-FLUX"},
-            "Gladiator.II.2024.2160p.AMZN.WEB-DL.DDP5.1.H.265-FLUX",
+            {
+                "basename_no_ext": "Rudolph.the.Red-Nosed.Reindeer.1964.UHD.BluRay.2160p.DTS-HD.MA.5.1.HEVC.REMUX-FraMeSToR",
+                "title": "Rudolph the Red-Nosed Reindeer",
+                "year": 1964,
+                "type": "REMUX",
+                "source": "BluRay",
+                "uhd": "UHD",
+                "resolution": "2160p",
+                "hdr": "HDR",
+                "video_codec": "HEVC",
+                "audio": "DTS-HD MA 5.1",
+                "tag": "-FraMeSToR",
+            },
+            "Rudolph.the.Red-Nosed.Reindeer.1964.2160p.UHD.BluRay.REMUX.HDR.HEVC.DTS-HD.MA.5.1-FraMeSToR",
         ),
         (
-            {"basename_no_ext": "Gladiator II 2024 2160p AMZN WEB-DL DDP5.1 H.265 - FLUX", "tag": "-FLUX"},
-            "Gladiator.II.2024.2160p.AMZN.WEB-DL.DDP5.1.H.265-FLUX",
+            {**GLADIATOR, "audio": "DD+ 5.1 Atmos", "hdr": "DV HDR"},
+            "Gladiator.II.2024.2160p.AMZN.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX",
         ),
         (
-            {"scene_name": "Example.Show.S01E01.720p.HDTV.x264-SCENE", "basename_no_ext": "example.show.s01e01", "tag": "-SCENE"},
-            "Example.Show.S01E01.720p.HDTV.x264-SCENE",
-        ),
-        (
-            {"basename_no_ext": "schindlers list", "name": "Schindler's List 1993 1080p BluRay DD+ 5.1 x264-GRP", "tag": "-GRP"},
+            {"title": "Schindler's List", "year": 1993, "type": "ENCODE", "source": "BluRay", "video_encode": "x264"},
             "Schindlers.List.1993.1080p.BluRay.DDP5.1.x264-GRP",
         ),
         (
-            {"basename_no_ext": "some folder", "name": "Mission Impossible - Dead Reckoning 2023 1080p BluRay DTS-HD MA 5.1 AVC REMUX-FraMeSToR", "tag": "-FraMeSToR"},
-            "Mission.Impossible.Dead.Reckoning.2023.1080p.BluRay.DTS-HD.MA.5.1.AVC.REMUX-FraMeSToR",
+            {"title": "Mission: Impossible - Dead Reckoning", "year": 2023, "type": "REMUX", "source": "BluRay", "audio": "DTS-HD MA 5.1", "tag": "-FraMeSToR"},
+            "Mission.Impossible.Dead.Reckoning.2023.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-FraMeSToR",
+        ),
+        (
+            {"title": "Tmdb Title", "imdb_info": {"title": "Imdb Title", "year": 2023}},
+            "Imdb.Title.2023.1080p.WEB-DL.DDP5.1.H.264-GRP",
+        ),
+        (
+            {"category": "TV", "title": "Show", "season": "S02", "episode": "E01", "tvdb_episode_data": {"series_name": "Show"}},
+            "Show.S02E01.1080p.WEB-DL.DDP5.1.H.264-GRP",
         ),
     ],
 )
-def test_name_keeps_the_release_name_with_dots(fields, expected):
+def test_name_follows_the_guide_template(fields, expected):
     assert name(video(**fields)) == expected
 
 
-def test_a_single_episode_in_a_season_folder_is_named_after_the_episode_file():
-    meta = video(
-        category="TV",
-        basename_no_ext="Day.Pass.S02.2160p.NBLA.WEB-DL.AAC2.0.H.265-GROUP",
-        isdir=True,
-        season="S02",
-        episode="E01",
-        filelist=["/data/Day.Pass.S02.2160p.NBLA.WEB-DL.AAC2.0.H.265-GROUP/Day.Pass.S02E01.Not.Just.Beef.2160p.NBLA.WEB-DL.AAC2.0.H.265-GROUP.mkv"],
-        tag="-GROUP",
-    )
-
-    assert name(meta) == "Day.Pass.S02E01.Not.Just.Beef.2160p.NBLA.WEB-DL.AAC2.0.H.265-GROUP"
-
-
 def test_romanian_dub_is_marked_right_before_the_group():
-    meta = video(basename_no_ext="Gladiator.II.2024.2160p.AMZN.WEB-DL.DDP5.1.H.265-FLUX", tag="-FLUX", audio_languages=["English", "Romanian"])
+    meta = video(**GLADIATOR, audio_languages=["English", "Romanian"])
 
     assert name(meta) == "Gladiator.II.2024.2160p.AMZN.WEB-DL.DDP5.1.H.265.RoDubbed-FLUX"
 
@@ -153,13 +173,10 @@ def test_romanian_dub_is_marked_right_before_the_group():
         {"subtitle_languages": ["Romanian"]},
         {"audio_languages": ["Romanian"], "origin_country": ["RO"]},
         {"audio_languages": ["Romanian"], "original_language": "ro"},
-        {"audio_languages": ["Romanian"], "basename_no_ext": "Film.2024.1080p.WEB-DL.DDP5.1.H.264.RoDubbed-GRP"},
     ],
 )
-def test_no_rodubbed_for_subtitles_romanian_productions_or_names_that_have_it(fields):
-    values = {"basename_no_ext": "Film.2024.1080p.WEB-DL.DDP5.1.H.264-GRP", "tag": "-GRP", **fields}
-
-    assert name(video(**values)) == values["basename_no_ext"]
+def test_no_rodubbed_for_subtitles_or_romanian_productions(fields):
+    assert name(video(**fields)) == "Film.2024.1080p.WEB-DL.DDP5.1.H.264-GRP"
 
 
 def test_a_manual_name_is_sent_as_typed():
@@ -172,8 +189,7 @@ def screenshot(number: int) -> dict[str, str]:
 
 def test_description_follows_the_site_layout():
     meta = video(
-        name="Gladiator II 2024 1080p WEB-DL DDP5.1 H.264-GRP",
-        tag="-GRP",
+        title="Gladiator II",
         youtube="https://www.youtube.com/watch?v=4rgYUipGJNo",
         image_list=[screenshot(n) for n in range(1, 9)],
     )
@@ -202,9 +218,9 @@ def test_description_is_the_usual_one_when_the_standard_is_switched_off(monkeypa
 
 
 def test_description_without_trailer_or_screenshots_is_the_release_name():
-    meta = video(name="Film 2024 1080p WEB-DL H.264-GRP", tag="-GRP")
+    meta = video()
 
-    assert asyncio.run(tracker().get_description(meta))["description"] == "[center][size=6][b]FILM.2024.1080P.WEB-DL.H.264-GRP[/b][/size][/center]"
+    assert asyncio.run(tracker().get_description(meta))["description"] == "[center][size=6][b]FILM.2024.1080P.WEB-DL.DDP5.1.H.264-GRP[/b][/size][/center]"
 
 
 def test_upload_sends_the_sites_fields_and_the_screenshot_links(monkeypatch):
@@ -272,6 +288,36 @@ def test_checks_pass_a_clean_release():
     assert asyncio.run(tracker().get_additional_checks(checked())) is True
 
 
+def test_checks_read_the_release_name_and_the_built_name():
+    assert asyncio.run(tracker().get_additional_checks(checked(basename_no_ext="some folder", title="Film TELESYNC"))) is False
+
+
+def mediainfo(video_bitrate: object = None, overall: object = None) -> dict[str, Any]:
+    general: dict[str, Any] = {"@type": "General", "OverallBitRate": overall if overall is not None else {}}
+    video_track: dict[str, Any] = {"@type": "Video", "BitRate": video_bitrate if video_bitrate is not None else {}}
+    return {"media": {"track": [general, video_track]}}
+
+
+@pytest.mark.parametrize(
+    ("fields", "passed"),
+    [
+        ({"mediainfo": mediainfo("2500000", "3200000")}, False),
+        ({"mediainfo": mediainfo("3500000", "4100000")}, True),
+        ({"resolution": "1080i", "mediainfo": mediainfo("2000000")}, False),
+        ({"resolution": "2160p", "mediainfo": mediainfo("6000000", "6800000")}, False),
+        ({"resolution": "2160p", "mediainfo": mediainfo("9000000")}, True),
+        ({"resolution": "720p", "mediainfo": mediainfo("1000000")}, True),
+        ({"mediainfo": mediainfo(overall="2000000")}, False),
+        ({"mediainfo": mediainfo(overall="5000000")}, True),
+        ({"mediainfo": mediainfo()}, True),
+        ({}, True),
+        ({"is_disc": "BDMV", "type": "DISC", "mediainfo": mediainfo("2000000")}, True),
+    ],
+)
+def test_minimum_video_bit_rate(fields, passed):
+    assert asyncio.run(tracker().get_additional_checks(checked(**fields))) is passed
+
+
 def test_search_drops_the_type_filter_because_ro_types_share_a_slot():
     params = [("tmdbId", "1"), ("resolutions[]", "3"), ("types[]", "12")]
 
@@ -321,7 +367,7 @@ def search(monkeypatch: pytest.MonkeyPatch, slot: FakeResponse, meta: Meta) -> l
 
 
 def test_a_taken_slot_blocks_with_the_sites_message(monkeypatch):
-    meta = video(category="TV", tmdb=1399, season="S01", episode="E04", season_int=1, episode_int=4, basename_no_ext="Show.S01E04.1080p.WEB-DL.DDP5.1.H.264-GRP", tag="-GRP")
+    meta = video(category="TV", title="Show", tvdb_episode_data={"series_name": "Show"}, tmdb=1399, season="S01", episode="E04", season_int=1, episode_int=4)
 
     calls = search(monkeypatch, FakeResponse(200, {"available": False, "message": "HDR WEB-DL slot taken by torrent 42"}), meta)
 
