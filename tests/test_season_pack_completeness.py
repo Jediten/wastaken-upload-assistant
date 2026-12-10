@@ -265,3 +265,30 @@ def test_empty_filelist_prompt_aborts_without_crashing(manager, monkeypatch, ans
     assert error.value.code == 1
     assert meta.season_pack_incomplete is False
     prompt.assert_awaited_once()
+
+
+@pytest.mark.parametrize("manual_season", ["2", "S02", "s2", 2])
+def test_manual_season_overrides_filename_season(manager, manual_season):
+    # Anime packs are often named S01 while TVDB lists them as a later season.
+    meta = Meta(
+        category="TV",
+        tv_pack=True,
+        season="S02",
+        season_int=2,
+        manual_season=manual_season,
+        tvdb_id=123,
+        filelist=[f"Example.Anime.S01E{episode:02d}.1080p.AMZN.WEB-DL.DDP2.0.H.264-TESTGROUP.mkv" for episode in range(1, 11)],
+    )
+    result = asyncio.run(manager.check_season_pack_detail(meta))
+    assert result["complete"] is True
+    assert result["seasons"] == [2]
+    assert result["tvdb_episode_counts"] == {2: (10, 10)}
+    manager.tvdb_handler.get_season_episode_numbers.assert_awaited_once_with(123, 2)
+
+
+def test_manual_season_leaves_multi_season_pack_alone(manager):
+    meta = _meta(range(1, 11), manual_season="5")
+    meta.filelist.extend(f"Example.Show.S04E{episode:02d}.mkv" for episode in range(1, 11))
+    result = asyncio.run(manager.check_season_pack_detail(meta))
+    assert sorted(result["seasons"]) == [3, 4]
+    assert result["complete"] is True

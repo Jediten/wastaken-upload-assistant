@@ -502,6 +502,13 @@ class SeasonEpisodeManager:
                     found_episodes.append((season_num, episode_num))
                     season_numbers.add(season_num)
 
+        # --season beats the season in the filenames (anime packs named S01 that TVDB lists as S02).
+        # Multi-season packs keep their own numbers.
+        manual_season = _safe_int(str(meta.manual_season).lower().replace("s", ""), 0) if meta.manual_season is not None else 0
+        if manual_season > 0 and len(season_numbers) == 1 and manual_season not in season_numbers:
+            found_episodes = [(manual_season, episode) for _season, episode in found_episodes]
+            season_numbers = {manual_season}
+
         if not found_episodes:
             logger.info("[red]No episodes found in the season pack files.")
             # return true to not annoy the user with bad regex
