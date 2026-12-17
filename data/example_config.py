@@ -634,13 +634,13 @@ config: dict[str, Any] = {
         # Note: Description layout settings (like screenshot grids, logos, etc.) can be overridden per-tracker.
         # See: https://github.com/wastaken7/Upload-Assistant/blob/development/docs/description-builder.md
         # Available trackers:
-        #   0DAYFILES, 1PTBA, AITHER, ALPHARATIO, AMIGOSSHARE, ANTHELION, ASIANCINEMA, AVISTAZ, BEYONDHD, BITHDTV, BITPORN, BJSHARE, BLUTOPIA,
+        #   0DAYFILES, 1PTBA, AITHER, ALPHARATIO, AMIGOSSHARE, ANIMECOVE, ANTHELION, ASIANCINEMA, AVISTAZ, BEYONDHD, BITHDTV, BITPORN, BJSHARE, BLUTOPIA,
         #   BRASILTRACKER, BROADCASTHENET, CAPYBARABR, CATHODERAYTUBE, CINEMATIK, CINEMAZ, CURUPIRA, CZTEAM, DARKPEERS, DESITORRENTS,
         #   DIGITALCORE, DIRTYBYTES, DREADVAULT, DRUNKENSLUG, EMUWAREZ, EXOTICAZ, FILEIPLAY, FILELIST, FLOOD, FUNFILE, GREATPOSTERWALL, HAPPYFAPPY, HAWKEUNO, HDBITS, HDSPACE, HDTORRENTS, HELLENICHD, HOMIEHELPDESK,
         #   IMMORTALSEED, INFINITYHD, IPTORRENTS, ITATORRENTS, KUFIRC, LAJIDUI, LASTDIGITALUNDERGROUND, LATTEAM, LEMONHD, LOCADORA, LONGPT, LST,
         #   LUMINARR, MAKINGOFF, MIDNIGHTSCENE, MTEAM, NEBULANCE, NIGHTBLOOM, NORDICQUALITY, NZBGEEK, NZBNEST, OLDTOONSWORLD, ONLYENCODES, ORPHEUS, PASSTHEPOPCORN,
         #   PEERGARDEN, POLISHTORRENT, PORTUGAS, PRIVATEHD, PTCAFE, PTERCLUB, PTFANS, PTGTK, PTSKIT, PTZONE, QINGWA, RACING4EVERYONE, RAILGUNPT,
-        #   RASTASTUGAN, REELFLIX, RETROFLIX, RETROMOVIESCLUB, ROCKETHD, SAMARITANO, SEEDCORE, SEEDPOOL, SHADOW, SHAREISLAND, SIMURG, SKIPTHECOMMERCIALS, SPEEDAPP,
+        #   RASTASTUGAN, REELFLIX, RETROFLIX, RETROMOVIESCLUB, RETROTOON, ROCKETHD, SAMARITANO, SEEDCORE, SEEDPOOL, SHADOW, SHAREISLAND, SIMURG, SKIPTHECOMMERCIALS, SPEEDAPP,
         #   SUIO, SWARMAZON, THELEACHZONE, THEOLDSCHOOL, TORRENTEROS, TORRENTHAVEN, TORRENTHR, TORRENTLEECH, TOTHEGLORY, TVCHAOSUK, ULCX, UTOPIA,
         #   VIETMEDIAF, VULTU, XINGYUNGEPT, YUSCENE, ZENITH, ZMPT
         # This list is validated against the tracker blocks below by the test suite.
@@ -767,6 +767,50 @@ config: dict[str, Any] = {
             # If True, the script performs a basic rules compliance check (e.g., file types, REMUX dubbing, AV1 encodes).
             # This does not cover all tracker rules. Set to False to disable.
             "check_for_rules": True,
+            "inject_delay": 0,
+        },
+        "ANIMECOVE": {
+            "cli_alias": "AC",
+            # Instead of using the tracker acronym for folder name when sym/hard linking, you can use a custom name
+            "link_dir_name": "",
+            # "use_for_search": False, set to True if using this tracker for automatic ID searching or description parsing
+            "use_for_search": False,
+            "api_key": "",
+            "anon": True,
+            # Send uploads to the moderation queue for staff review and approval
+            "modq": False,
+            # For authorized users only. Do not change this unless you know what you are doing
+            # Upload as featured
+            "featured": False,
+            # For authorized users only. Do not change this unless you know what you are doing
+            # Upload with double upload credit
+            "doubleup": False,
+            # For authorized users only. Do not change this unless you know what you are doing
+            # Upload as sticky/pinned
+            "sticky": False,
+            # The configurations below override the DEFAULT configuration
+            "add_logo": True,
+            "logo_size": "",
+            "thumbnail_size": "",
+            "screens_per_row": "",
+            "episode_overview": True,
+            "tonemapped_header": "[note]Screenshots have been adapted for SDR viewing, for reference only.[/note]",
+            # AnimeCove allows at most 10 screenshots per torrent, so packs only use those of the first file
+            "multiScreens": "0",
+            "pack_thumb_size": "",
+            "charLimit": "",
+            "fileLimit": "",
+            "processLimit": "",
+            "custom_description_header": "",
+            "screenshot_header": "[h2]Screenshots[/h2]",
+            "disc_menu_header": "[h2]Disc Menu Screenshots[/h2]",
+            "audio_spectrogram_header": "[h2]Audio Spectrogram[/h2]",
+            "dynamic_hdr_plot_header": "[h2]Dynamic HDR Metadata[/h2]",
+            "custom_signature": "",
+            "add_bluray_link": True,
+            "use_bluray_images": True,
+            "bluray_image_size": "",
+            "add_audio_spectrogram": True,
             "inject_delay": 0,
         },
         "ANTHELION": {
@@ -967,6 +1011,9 @@ config: dict[str, Any] = {
             "show_group_if_anon": True,
             # Set this to True if you want to allow external subtitles to be included in the upload
             "allow_ext_subtitles": True,
+            # INTERNAL uploads (your release group in "internal_groups" with "internal": True) are dupes only of other INTERNAL releases.
+            # Set to False to check dupes like a regular user, against every release on the site. The upload is still sent as INTERNAL.
+            "internal_dupe_exemption": True,
             # The configurations below override the DEFAULT configuration
             "add_logo": True,
             "thumbnail_size": "",
@@ -1082,7 +1129,7 @@ config: dict[str, Any] = {
             "use_for_search": False,
             "api_key": "",
             "anon": True,
-            # BiOMA Zipline API key/token for rehosting screenshots when uploading releases with tag 'BiOMA' (Host: https://img.thebioma.space/)
+            # BiOMA Zipline API key/token for rehosting screenshots when uploading releases with tag 'BiOMA' (Host: https://img.thebioma.online/)
             "bioma_api_key": "",
             # Send uploads to the moderation queue for staff review and approval
             "modq": False,
@@ -3071,6 +3118,15 @@ config: dict[str, Any] = {
             "bluray_image_size": "",
             "add_audio_spectrogram": True,
             "inject_delay": 0,
+        },
+        "RETROTOON": {
+            "cli_alias": "RTW",
+            # RetroToon World upload API key and separate torrent/RSS passkey for duplicate searches.
+            "api_key": "",
+            "passkey": "",
+            # For non-anime TV use 1 for Retro Cartoons or 2 for Modern Cartoons. No assumed era cutoff.
+            "tv_category": "",
+            "anon": False,
         },
         "ROCKETHD": {
             "cli_alias": "RHD",
