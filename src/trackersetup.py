@@ -74,7 +74,6 @@ class LazyTrackerDict(dict[str, Any]):
 
 # Static auth types to prevent loading all trackers at startup
 STATIC_AUTH_TYPES: dict[str, str | None] = {
-    "0DAYFILES": "unit3d_api",
     "1PTBA": "cookies",
     "AITHER": "unit3d_api",
     "ALPHARATIO": "cookies",
@@ -177,7 +176,6 @@ STATIC_AUTH_TYPES: dict[str, str | None] = {
     "TORRENTLEECH": "other_api",
     "TOTHEGLORY": "cookies",
     "TVCHAOSUK": "other_api",
-    "TORRENTHAVEN": "unit3d_api",
     "ULCX": "unit3d_api",
     "UTOPIA": "unit3d_api",
     "VIETMEDIAF": "unit3d_api",
@@ -1250,7 +1248,6 @@ class TrackerSetup:
 
 tracker_class_map: Any = LazyTrackerDict(
     {
-        "0DAYFILES": ("src.trackers.UNIT3D.zerodayfiles", "ZeroDayFiles"),
         "1PTBA": ("src.trackers.NEXUSPHP.oneptba", "OnePTBA"),
         "AITHER": ("src.trackers.UNIT3D.aither", "Aither"),
         "ALPHARATIO": ("src.trackers.GAZELLE.alpharatio", "AlphaRatio"),
@@ -1349,7 +1346,6 @@ tracker_class_map: Any = LazyTrackerDict(
         "THELEACHZONE": ("src.trackers.UNIT3D.tlzdigital", "TheLeachZone"),
         "THEOLDSCHOOL": ("src.trackers.UNIT3D.theoldschool", "TheOldSchool"),
         "TORRENTEROS": ("src.trackers.UNIT3D.torrenteros", "Torrenteros"),
-        "TORRENTHAVEN": ("src.trackers.UNIT3D.torrenthaven", "TorrentHaven"),
         "TORRENTHR": ("src.trackers.UNIT3D.torrenthr", "TorrentHR"),
         "TORRENTLEECH": ("src.trackers.torrentleech", "TorrentLeech"),
         "TOTHEGLORY": ("src.trackers.totheglory", "ToTheGlory"),

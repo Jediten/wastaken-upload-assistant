@@ -22,9 +22,7 @@ def matched(*announce_urls: str) -> list[str]:
 @pytest.mark.parametrize(
     ("announce", "tracker"),
     [
-        ("https://torrenthaven.org/announce/abc123", "TORRENTHAVEN"),
         ("https://hellenic-hd.cc/announce/abc123", "HELLENICHD"),
-        ("https://0dayfiles.net/announce/abc123", "0DAYFILES"),
     ],
 )
 def test_tracker_without_tracker_urls_matches_on_its_base_url(announce, tracker):

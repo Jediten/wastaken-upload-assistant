@@ -1454,7 +1454,6 @@ const trackerNameMap = {
   TOTHEGLORY: "ToTheGlory",
   TORRENTHR: "TorrentHR",
   TORRENTEROS: "Torrenteros",
-  TORRENTHAVEN: "TorrentHaven",
   TORRENTLEECH: "TorrentLeech",
   TVCHAOSUK: "TV Chaos UK",
   ULCX: "ULCX",
@@ -1466,7 +1465,6 @@ const trackerNameMap = {
   YUSCENE: "YUSCENE",
   ZENITH: "Zenith",
   ZMPT: "ZmPT",
-  "0DAYFILES": "0DayFiles",
   "1PTBA": "1PTBA",
 };
 
