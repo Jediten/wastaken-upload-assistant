@@ -1,6 +1,7 @@
 # ruff: noqa: S101
 
 import asyncio
+import inspect
 from types import SimpleNamespace
 
 from src import early_tasks
@@ -167,5 +168,53 @@ def test_early_torrent_task_refreshes_layouts_after_reuse(monkeypatch, tmp_path)
         await early_tasks.create_base_torrents_early(meta, client)
 
         assert outputs == ["BASE"]
+
+    asyncio.run(exercise())
+
+
+def test_early_torrent_task_reuses_a_tracker_torrent_without_hashing(monkeypatch, tmp_path) -> None:
+    async def exercise() -> None:
+        layouts = {"base": None, "base_subs": None}
+        outputs = []
+        calls = []
+        tracker_torrent = tmp_path / "tracker.torrent"
+        tracker_torrent.touch()
+        real_signature = inspect.signature(early_tasks.TorrentCreator.create_base_from_existing_torrent)
+
+        def default_path(_self, layout="base"):
+            return layouts[layout]
+
+        async def register_reuse(*args, **kwargs):
+            real_signature.bind(*args, **kwargs)
+            calls.append(args)
+            layouts["base"] = tracker_torrent
+            return str(tracker_torrent)
+
+        async def create_torrent(_meta, _path, output, **_kwargs):
+            outputs.append(output)
+
+        async def no_client_copy(_meta):
+            return None
+
+        async def tracker_copy(_meta, _client):
+            return str(tracker_torrent)
+
+        monkeypatch.setattr(early_tasks.TorrentManifest, "default_path", default_path)
+        monkeypatch.setattr(early_tasks.TorrentCreator, "create_base_from_existing_torrent", register_reuse)
+        monkeypatch.setattr(early_tasks.TorrentCreator, "create_torrent", create_torrent)
+        monkeypatch.setattr(early_tasks, "_search_trackers_for_reuse", tracker_copy)
+        meta = Meta(
+            base_dir=str(tmp_path),
+            uuid="release",
+            path=str(tmp_path / "release.mkv"),
+            trackers=["TEST"],
+        )
+        client = SimpleNamespace(find_existing_torrent=no_client_copy)
+
+        await early_tasks.create_base_torrents_early(meta, client)
+
+        assert calls == [(str(tracker_torrent), str(tmp_path), "release")]
+        assert outputs == []
+        assert meta.reuse_torrent_path == str(tracker_torrent)
 
     asyncio.run(exercise())

@@ -136,7 +136,7 @@ async def create_base_torrents_early(meta: Meta, client: Clients) -> None:
                 tracker_reuse = await _search_trackers_for_reuse(meta, client)
                 if tracker_reuse and Path(tracker_reuse).exists():
                     base_creation_started = time.perf_counter()
-                    created_path = await TorrentCreator.create_base_from_existing_torrent(tracker_reuse, meta.base_dir, meta.uuid, meta.source_size)
+                    created_path = await TorrentCreator.create_base_from_existing_torrent(tracker_reuse, meta.base_dir, meta.uuid)
                     meta.reuse_torrent_path = created_path or tracker_reuse
                     logger.debug(
                         f"[cyan]Early base torrent creation from tracker copy completed in {time.perf_counter() - base_creation_started:.2f}s: {created_path or 'no file created'}[/cyan]"
