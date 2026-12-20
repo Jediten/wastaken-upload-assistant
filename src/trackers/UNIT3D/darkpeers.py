@@ -364,9 +364,9 @@ class DarkPeers(TmdbTvNaming, UNIT3D):
     @staticmethod
     def _book_identifier(meta: Meta) -> str:
         isbn = str(meta.isbn or meta.book_isbn or "").strip()
-        if isbn:
-            cleaned = re.sub(r"[^0-9Xx]", "", isbn)
-            return cleaned[:-1] + cleaned[-1:].upper() if cleaned else ""
+        cleaned = re.sub(r"[^0-9Xx]", "", isbn).upper()
+        if len(cleaned) in (10, 13):
+            return cleaned
         asin = str(meta.asin or meta.book_asin or "").strip()
         return re.sub(r"[^0-9A-Za-z]", "", asin).upper()
 

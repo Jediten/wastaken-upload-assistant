@@ -104,6 +104,20 @@ def test_darkpeers_book_name_preserves_alphanumeric_asin():
     assert _name(meta) == "Author - Book Title 2026 EPUB B01N5AX3TQ"
 
 
+@pytest.mark.parametrize(
+    ("isbn", "asin", "expected"),
+    [
+        ("ASIN:B0FJ4ZZW9H", "B0FJ4ZZW9H", "Author - Book Title 2026 EPUB B0FJ4ZZW9H"),
+        ("ASIN:B0FJ4ZZW9H", "", "Author - Book Title 2026 EPUB"),
+        ("012345647X", "", "Author - Book Title 2026 EPUB 012345647X"),
+    ],
+)
+def test_darkpeers_book_name_uses_only_a_real_isbn(isbn, asin, expected):
+    meta = Meta(category="BOOK", author="Author", title="Book Title", year=2026, type="EPUB", isbn=isbn, asin=asin)
+
+    assert _name(meta) == expected
+
+
 def test_darkpeers_replaces_generic_dual_audio_with_rule_matrix_label():
     meta = Meta(category="MOVIE", name="Anime 2026 1080p WEB-DL Dual-Audio-TEAM", language_checked=True, original_language="Japanese", audio_languages=["Japanese", "French"])
 

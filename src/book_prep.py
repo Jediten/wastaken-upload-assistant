@@ -718,7 +718,9 @@ async def gather_book_prep(
                 logger.info(f"[yellow]Audible ASIN {audible_asin} is not listed on {marketplace}; searching the catalogs by title instead.[/yellow]")
 
     # Nothing to look up by: search the catalogs by title and author instead.
-    if not (meta.isbn or meta.openlibrary or mam_data or meta.edit) and (not audible_asin or asin_unresolved):
+    # A MyAnonamouse match counts only when it supplied an ISBN or ASIN.
+    mam_identified = bool(mam_data) and bool(meta.isbn or meta.asin)
+    if not (meta.isbn or meta.openlibrary or mam_identified or meta.edit) and (not audible_asin or asin_unresolved):
         try:
             chosen = await find_book_identifier(meta, base_dir, config, duration_seconds=audiobook_total_duration or None)
         except Exception as ex:

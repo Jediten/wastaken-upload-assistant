@@ -13,6 +13,11 @@ from src.metadata_cache import cache_for, is_cache_miss
 mam_color = "[#eac117]MyAnonamouse[/#eac117]"
 
 
+_ISBN_RE = re.compile(r"(?<![0-9X])(?:97[89]\d{10}|\d{9}[\dX])(?![0-9X])")
+# "ASIN:B0FJ4ZZW9H", "ASINB0FJ4ZZW9H" or a bare Amazon ASIN in the ISBN field.
+_ISBN_FIELD_ASIN_RE = re.compile(r"(?:ASIN:?([A-Z0-9]{10})|(B0[A-Z0-9]{8}))")
+
+
 def _is_str_dict(val: object) -> TypeIs[dict[str, Any]]:
     return isinstance(val, dict)
 
@@ -69,19 +74,22 @@ class MyAnonamouseManager:
             unescaped_desc = html.unescape(str(description)).strip()
             metadata["overview"] = unescaped_desc
 
-        # ISBN
-        isbn = item.get("isbn")
-        if isbn:
-            cleaned_isbn = re.sub(r"[-\s]", "", str(isbn))
-            if cleaned_isbn:
-                metadata["isbn"] = cleaned_isbn
-
         # ASIN
         asin = item.get("asin") or item.get("ASIN")
         if asin:
             cleaned_asin = str(asin).strip()
             if cleaned_asin:
                 metadata["asin"] = cleaned_asin
+
+        # ISBN. Uploaders sometimes put the ASIN here as "ASIN:B0...".
+        isbn = item.get("isbn")
+        if isbn:
+            cleaned_isbn = re.sub(r"[-\s]", "", str(isbn)).upper()
+            if asin_match := _ISBN_FIELD_ASIN_RE.fullmatch(cleaned_isbn):
+                if "asin" not in metadata:
+                    metadata["asin"] = asin_match.group(1) or asin_match.group(2)
+            elif isbn_match := _ISBN_RE.search(cleaned_isbn):
+                metadata["isbn"] = isbn_match.group(0)
 
         # Language
         lang = item.get("lang_code")
