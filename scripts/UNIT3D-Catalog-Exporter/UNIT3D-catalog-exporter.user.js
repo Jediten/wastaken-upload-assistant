@@ -52,6 +52,7 @@
     "skipthecommercials.xyz": "skipthecommercials",
     "theldu.to": "lastdigitalunderground",
     "theoldschool.cc": "theoldschool",
+    "thorhub.eu": "thorhub",
     "tlzdigital.com": "theleachzone",
     "torrent.desi": "desitorrents",
     "torrenteros.org": "torrenteros",

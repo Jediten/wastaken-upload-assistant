@@ -2244,6 +2244,7 @@ async def process_meta(meta: Meta, base_dir: str) -> bool:
             "SHAREISLAND",
             "SPEEDAPP",
             "SUIO",
+            "THORHUB",
             "TORRENTEROS",
             "TVCHAOSUK",
             "ULCX",

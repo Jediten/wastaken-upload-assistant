@@ -1451,6 +1451,7 @@ const trackerNameMap = {
   SWARMAZON: "Swarmazon",
   THELEACHZONE: "The Leach Zone",
   THEOLDSCHOOL: "The Old School",
+  THORHUB: "Thor HUB",
   TOTHEGLORY: "ToTheGlory",
   TORRENTHR: "TorrentHR",
   TORRENTEROS: "Torrenteros",
