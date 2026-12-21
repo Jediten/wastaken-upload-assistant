@@ -81,6 +81,26 @@ def resolve_audible_url(asin: str, *, explicit_url: str = "", domain: str = "") 
     return ""
 
 
+def build_amazon_url(asin: str, domain: str) -> str:
+    """Build the Amazon product URL for an ebook ASIN on the store of an Audible marketplace."""
+    normalized_asin = str(asin or "").strip().upper()
+    if not _ASIN_RE.fullmatch(normalized_asin):
+        raise ValueError("Amazon ASIN must contain 10 letters or digits")
+    store = normalize_audible_domain(domain).replace("audible.", "amazon.", 1)
+    return f"https://www.{store}/dp/{normalized_asin}"
+
+
+def resolve_amazon_url(asin: str, *, audible_url: str = "", domain: str = "") -> str:
+    """Resolve the Amazon URL for an ebook ASIN.
+
+    The store follows the marketplace of an explicit Audible URL, else the
+    configured marketplace, else audible.com.
+    """
+    if audible_url:
+        domain = urlsplit(normalize_audible_url(audible_url)).hostname or ""
+    return build_amazon_url(asin, domain or "audible.com")
+
+
 def _clean_text(value: Any) -> str:
     if not isinstance(value, str):
         return ""

@@ -22,7 +22,7 @@ from jinja2 import Template
 from langcodes.tag_parser import LanguageTagError
 
 from src import language_names
-from src.audible import build_audible_author_url, resolve_audible_url
+from src.audible import build_audible_author_url, resolve_amazon_url, resolve_audible_url
 from src.bbcode import BBCODE
 from src.bluray_com import ensure_release_subheader
 from src.console import logger
@@ -1089,13 +1089,14 @@ class DescriptionBuilder:
             overview = book_overview_to_bbcode(overview)
 
         audible_url = ""
+        asin_url = ""
         if asin:
+            audible_domain = self.config.get("DEFAULT", {}).get("audible_domain", "")
             with contextlib.suppress(ValueError):
-                audible_url = resolve_audible_url(
-                    asin,
-                    explicit_url=meta.audible_url,
-                    domain=self.config.get("DEFAULT", {}).get("audible_domain", ""),
-                )
+                if meta.audiobook:
+                    audible_url = asin_url = resolve_audible_url(asin, explicit_url=meta.audible_url, domain=audible_domain)
+                else:
+                    asin_url = resolve_amazon_url(asin, audible_url=meta.audible_url, domain=audible_domain)
 
         # Collect key-value pairs
         fields: list[tuple[str, str]] = []
@@ -1125,8 +1126,8 @@ class DescriptionBuilder:
             fields.append((str_isbn, isbn))
         if asin:
             asin_display = asin
-            if audible_url:
-                asin_display = f"[url={audible_url}]{asin}[/url]"
+            if asin_url:
+                asin_display = f"[url={asin_url}]{asin}[/url]"
             fields.append((str_asin, asin_display))
         if meta.audiobook and meta.audible_rating_average is not None and meta.audible_rating_count:
             score = f"{meta.audible_rating_average:.1f}"

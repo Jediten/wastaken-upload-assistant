@@ -186,7 +186,7 @@ async def test_dupe_filter_resets_season_pack_state_between_trackers() -> None:
 async def test_book_confirmation_shows_audible_url_that_will_be_used(monkeypatch: pytest.MonkeyPatch) -> None:
     messages: list[str] = []
     monkeypatch.setattr("src.uphelper.logger.info", lambda message, **_kwargs: messages.append(message))
-    meta = Meta(category="BOOK", asin="B0TEST1234", unattended=True)
+    meta = Meta(category="BOOK", asin="B0TEST1234", audiobook=True, unattended=True)
 
     assert await UploadHelper({"DEFAULT": {"audible_domain": "audible.com.br"}}).get_confirmation(meta) is True
 
@@ -198,13 +198,26 @@ async def test_book_confirmation_shows_audible_url_that_will_be_used(monkeypatch
 async def test_book_confirmation_explains_how_to_add_missing_audible_marketplace(monkeypatch: pytest.MonkeyPatch) -> None:
     messages: list[str] = []
     monkeypatch.setattr("src.uphelper.logger.info", lambda message, **_kwargs: messages.append(message))
-    meta = Meta(category="BOOK", asin="B0TEST1234", unattended=True)
+    meta = Meta(category="BOOK", asin="B0TEST1234", audiobook=True, unattended=True)
 
     assert await UploadHelper({"DEFAULT": {"audible_domain": ""}}).get_confirmation(meta) is True
 
     assert "Audible URL" in messages[0]
     assert "--audible-url" in messages[0]
     assert "DEFAULT.audible_domain" in messages[0]
+
+
+@pytest.mark.asyncio
+async def test_ebook_confirmation_shows_amazon_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    messages: list[str] = []
+    monkeypatch.setattr("src.uphelper.logger.info", lambda message, **_kwargs: messages.append(message))
+    meta = Meta(category="BOOK", asin="B0TEST1234", unattended=True)
+
+    assert await UploadHelper({"DEFAULT": {"audible_domain": "audible.com.br"}}).get_confirmation(meta) is True
+
+    assert "Amazon URL" in messages[0]
+    assert "https://www.amazon.com.br/dp/B0TEST1234" in messages[0]
+    assert "Audible URL" not in messages[0]
 
 
 @pytest.mark.parametrize(

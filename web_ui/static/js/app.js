@@ -1917,6 +1917,10 @@ const metadataProviderStyles = {
     light: "border-[#F7991C]/70 bg-[#F7991C]/10 text-[#9A4F00]",
     dark: "border-[#F7991C]/60 bg-[#F7991C]/20 text-[#FFD6A3]",
   },
+  amazon: {
+    light: "border-[#FF9900]/70 bg-[#FF9900]/10 text-[#8A4B00]",
+    dark: "border-[#FF9900]/60 bg-[#FF9900]/20 text-[#FFE0B2]",
+  },
   musicbrainz: {
     light: "border-[#BA478F]/70 bg-[#BA478F]/10 text-[#7D205D]",
     dark: "border-[#BA478F]/60 bg-[#BA478F]/20 text-[#F4C7E4]",
@@ -1996,6 +2000,10 @@ const renderMetadataProviderIcon = (key, isDarkMode) => {
       return <LucideIcon name="book-open" className="w-[0.8rem] h-[0.8rem]" />;
     case "openlibrary":
       return <LucideIcon name="book-open" className="w-[0.8rem] h-[0.8rem]" />;
+    case "amazon":
+      return (
+        <span className="text-[8.8px] font-black tracking-wide">AMZN</span>
+      );
     default:
       return (
         <span className="text-[8.8px] font-black tracking-wide">

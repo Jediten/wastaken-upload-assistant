@@ -13,7 +13,7 @@ import cli_ui
 from rich.markup import escape
 
 from src import confirm_options, notifications, payload_preview, trump_reports, upload_history, webui_events
-from src.audible import resolve_audible_url
+from src.audible import resolve_amazon_url, resolve_audible_url
 from src.bdinfo_comparator import compare_bdinfo, has_bdinfo_content
 from src.cleanup import cleanup_manager
 from src.cogs.redaction import Redaction
@@ -848,7 +848,15 @@ class UploadHelper:
             lines.append(("Service", service))
             lines.append(("ISBN", isbn))
             lines.append(("ASIN", asin))
-            if meta.asin:
+            if meta.asin and not meta.audiobook:
+                with contextlib.suppress(ValueError):
+                    lines.append(
+                        (
+                            "Amazon URL",
+                            resolve_amazon_url(meta.asin, audible_url=meta.audible_url, domain=str(self.default_config.get("audible_domain", "") or "")),
+                        )
+                    )
+            elif meta.asin:
                 try:
                     audible_url_display = resolve_audible_url(
                         asin,

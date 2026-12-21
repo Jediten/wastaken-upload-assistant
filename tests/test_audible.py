@@ -5,7 +5,7 @@ import pytest
 
 from src import prep_helpers
 from src.args import Args
-from src.audible import build_audible_url, normalize_audible_domain, normalize_audible_url
+from src.audible import build_amazon_url, build_audible_url, normalize_audible_domain, normalize_audible_url
 from src.get_desc import DescriptionBuilder
 from src.meta import Meta
 from src.region import get_service
@@ -102,6 +102,51 @@ def test_explicit_audible_url_overrides_configured_marketplace():
 
 def test_asin_remains_plain_text_without_user_provided_marketplace():
     builder = DescriptionBuilder("TEST", {"DEFAULT": {"audible_domain": ""}, "TRACKERS": {"TEST": {}}})
+
+    description = builder._build_book_desc_section(Meta(asin="B0TEST1234", audiobook=True))
+
+    assert "[url=" not in description
+    assert "B0TEST1234" in description
+
+
+@pytest.mark.parametrize(
+    ("domain", "expected"),
+    [
+        ("audible.com", "https://www.amazon.com/dp/B0TEST1234"),
+        ("audible.co.uk", "https://www.amazon.co.uk/dp/B0TEST1234"),
+        ("audible.com.br", "https://www.amazon.com.br/dp/B0TEST1234"),
+        ("audible.co.jp", "https://www.amazon.co.jp/dp/B0TEST1234"),
+    ],
+)
+def test_amazon_url_uses_the_store_of_the_audible_marketplace(domain, expected):
+    assert build_amazon_url("b0test1234", domain) == expected
+
+
+@pytest.mark.parametrize(("asin", "domain"), [("B0TEST", "audible.com"), ("B0TEST1234", "example.com")])
+def test_amazon_url_rejects_invalid_asin_or_marketplace(asin, domain):
+    with pytest.raises(ValueError):
+        build_amazon_url(asin, domain)
+
+
+@pytest.mark.parametrize(
+    ("domain", "audible_url", "expected"),
+    [
+        ("audible.co.uk", "", "https://www.amazon.co.uk/dp/B0TEST1234"),
+        ("", "", "https://www.amazon.com/dp/B0TEST1234"),
+        ("audible.com.br", "https://www.audible.de/pd/B0OTHER123", "https://www.amazon.de/dp/B0TEST1234"),
+    ],
+)
+def test_ebook_description_links_asin_to_amazon(domain, audible_url, expected):
+    builder = DescriptionBuilder("TEST", {"DEFAULT": {"audible_domain": domain}, "TRACKERS": {"TEST": {}}})
+
+    description = builder._build_book_desc_section(Meta(asin="B0TEST1234", audible_url=audible_url))
+
+    assert f"[url={expected}]B0TEST1234[/url]" in description
+    assert "audible." not in description
+
+
+def test_ebook_asin_stays_plain_text_with_an_invalid_marketplace():
+    builder = DescriptionBuilder("TEST", {"DEFAULT": {"audible_domain": "example.com"}, "TRACKERS": {"TEST": {}}})
 
     description = builder._build_book_desc_section(Meta(asin="B0TEST1234"))
 

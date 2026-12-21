@@ -504,6 +504,7 @@ def _extract_metadata_sources(meta_data: Mapping[str, object]) -> list[MetadataS
     isbn_value = _stringify_preview_value(meta_data.get("isbn"))
     asin_value = _stringify_preview_value(meta_data.get("asin")) or _stringify_preview_value(meta_data.get("book_asin"))
     audible_url = _stringify_preview_value(meta_data.get("audible_url"))
+    amazon_url = _stringify_preview_value(meta_data.get("amazon_url"))
 
     sources: list[MetadataSource] = []
     seen_keys: set[str] = set()
@@ -619,7 +620,7 @@ def _extract_metadata_sources(meta_data: Mapping[str, object]) -> list[MetadataS
             isbn_value,
         )
 
-    if category == "BOOK" and asin_value:
+    if category == "BOOK" and asin_value and meta_data.get("audiobook"):
         _append_metadata_source(
             sources,
             seen_keys,
@@ -627,6 +628,15 @@ def _extract_metadata_sources(meta_data: Mapping[str, object]) -> list[MetadataS
             "Audible",
             asin_value,
             audible_url if _is_http_url(audible_url) else "",
+        )
+    elif category == "BOOK" and asin_value:
+        _append_metadata_source(
+            sources,
+            seen_keys,
+            "amazon",
+            "Amazon",
+            asin_value,
+            amazon_url if _is_http_url(amazon_url) else "",
         )
 
     if category == "MUSIC":

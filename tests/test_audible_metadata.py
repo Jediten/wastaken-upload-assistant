@@ -269,6 +269,27 @@ async def test_prep_persists_audible_link_even_without_catalog_metadata(tmp_path
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "domain,expected_url",
+    [
+        ("audible.co.uk", f"https://www.amazon.co.uk/dp/{ASIN}"),
+        ("", f"https://www.amazon.com/dp/{ASIN}"),
+        ("example.com", ""),
+    ],
+)
+async def test_prep_links_an_ebook_asin_to_amazon_not_audible(tmp_path, monkeypatch, domain, expected_url):
+    fetch = AsyncMock()
+    monkeypatch.setattr(book_prep, "fetch_audible_metadata", fetch)
+    meta = Meta(audiobook=False, asin=ASIN, edit=True, filelist=[])
+
+    await book_prep.gather_book_prep(meta, "fictional.epub", str(tmp_path), {"DEFAULT": {"audible_domain": domain}})
+
+    fetch.assert_not_awaited()
+    assert meta.amazon_url == expected_url
+    assert meta.audible_url == ""
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("domain", ["audible.com.br", "", "example.com"])
 @pytest.mark.parametrize("explicit_url", [f"https://www.audible.co.uk/pd/{ASIN}", "https://[invalid/pd/product"])
 async def test_prep_reconciles_audible_url_after_mam_changes_asin(tmp_path, monkeypatch, domain, explicit_url):

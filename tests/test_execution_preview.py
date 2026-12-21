@@ -224,13 +224,41 @@ def test_book_preview_uses_service_when_longname_is_unavailable():
 )
 def test_book_preview_exposes_safe_audible_asin_link(audible_url, expected_url):
     preview = _extract_execution_preview(
-        {"category": "BOOK", "title": "Example", "asin": "B0TEST1234", "audible_url": audible_url},
+        {"category": "BOOK", "title": "Example", "asin": "B0TEST1234", "audiobook": True, "audible_url": audible_url},
         "C:/media/Example",
     )
 
     audible = next(source for source in preview["metadata_sources"] if source["key"] == "audible")
     assert audible["value"] == "B0TEST1234"  # noqa: S101
     assert audible.get("url") == expected_url  # noqa: S101
+
+
+@pytest.mark.parametrize(
+    ("amazon_url", "expected_url"),
+    [
+        ("https://www.amazon.com/dp/B0TEST1234", "https://www.amazon.com/dp/B0TEST1234"),
+        ("", None),
+        ("javascript:alert(1)", None),
+    ],
+)
+def test_ebook_preview_shows_the_asin_as_amazon(amazon_url, expected_url):
+    preview = _extract_execution_preview(
+        {
+            "category": "BOOK",
+            "title": "Example",
+            "asin": "B0TEST1234",
+            "audiobook": False,
+            "amazon_url": amazon_url,
+            "audible_url": "https://www.audible.com/pd/B0TEST1234",
+        },
+        "C:/media/Example.epub",
+    )
+
+    keys = [source["key"] for source in preview["metadata_sources"]]
+    amazon = next(source for source in preview["metadata_sources"] if source["key"] == "amazon")
+    assert "audible" not in keys  # noqa: S101
+    assert amazon["value"] == "B0TEST1234"  # noqa: S101
+    assert amazon.get("url") == expected_url  # noqa: S101
 
 
 def test_execution_preview_uses_local_cover_for_active_session(tmp_path, monkeypatch):

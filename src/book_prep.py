@@ -21,7 +21,7 @@ from urllib.parse import urlparse, urlsplit
 import langcodes
 
 from src import language_names
-from src.audible import build_audible_url, fetch_audible_metadata, normalize_audible_domain, normalize_audible_url, resolve_audible_url
+from src.audible import build_audible_url, fetch_audible_metadata, normalize_audible_domain, normalize_audible_url, resolve_amazon_url, resolve_audible_url
 from src.book_extractors import (
     extract_audiobook_series_from_title as _extract_audiobook_series_from_title,
 )
@@ -875,7 +875,16 @@ async def gather_book_prep(
                     meta.audible_authors = audible_data.get("audible_authors", [])
 
     # Persist the final product link before meta is saved for the Web UI review.
-    if meta.asin:
+    # Audiobook ASINs link to Audible; ebook ASINs are Kindle ASINs and link to Amazon.
+    meta.amazon_url = ""
+    if meta.asin and not meta.audiobook:
+        with contextlib.suppress(ValueError):
+            meta.amazon_url = resolve_amazon_url(
+                meta.asin,
+                audible_url=meta.audible_url,
+                domain=(config or {}).get("DEFAULT", {}).get("audible_domain", "") or DEFAULT_AUDIBLE_DOMAIN,
+            )
+    elif meta.asin:
         if meta.audible_url:
             try:
                 url_asin = normalize_audible_url(meta.audible_url).rsplit("/", 1)[-1]

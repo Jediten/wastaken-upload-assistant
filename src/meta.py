@@ -67,6 +67,7 @@ class Meta:
     # Fields a match changed, as {field: [earlier value, applied value]}, so a new lookup can undo them.
     xxx_applied: dict[str, list[Any]] = field(default_factory=dict[str, list[Any]])
     asian: bool = False
+    amazon_url: str = ""
     asin: str = ""
     ask_dupe: bool = False
     audio_bitrate: int | None = None
