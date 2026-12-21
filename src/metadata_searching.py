@@ -808,7 +808,7 @@ async def get_tv_data(meta: Meta, tvdb_handler: Any, tmdb_manager: TmdbManager) 
                 meta.overview_meta = tvmaze_overview
 
         # fallback to tmdb data if no other data is not available
-        if (meta.auto_episode_title is None or meta.overview_meta is None) and meta.episode_overview:
+        if meta.auto_episode_title is None or meta.overview_meta is None:
             if "tvdb_episode_int" in meta and meta.tvdb_episode_int != 0 and meta.tvdb_episode_int != meta.episode_int:
                 episode = _coerce_int(meta.episode_int)
                 season = _coerce_int(meta.tvdb_season_int)
