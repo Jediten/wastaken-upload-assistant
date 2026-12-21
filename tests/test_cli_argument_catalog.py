@@ -72,7 +72,15 @@ def test_webui_template_receives_cli_catalog() -> None:
 def test_webui_catalog_marks_lowercased_choices() -> None:
     catalog = {item["label"]: item for item in cli_argument_catalog()}
 
-    for option in ("--platform", "--game-subcategory", "--music-media", "--music-release-type"):
+    for option in ("--platform", "--game-subcategory", "--music-media", "--music-release-type", "--category", "--type", "--resolution"):
         assert catalog[option]["case_insensitive"] is True
     assert "case_insensitive" not in catalog["--imghost"]
-    assert "case_insensitive" not in catalog["--category"]
+
+
+def test_choice_flags_accept_the_uppercase_shown_in_help() -> None:
+    _, parser, _ = Args({"DEFAULT": {"screens": 1}}).parse(["--webui"], Meta())
+    options = parser.parse_args(["path", "--type", "REMUX", "--category", "MOVIE", "--resolution", "OTHER"])
+
+    assert options.manual_type == ["remux"]
+    assert options.manual_category == ["movie"]
+    assert options.resolution == ["other"]

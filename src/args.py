@@ -631,6 +631,7 @@ class Args:
             "--category",
             nargs=1,
             required=False,
+            type=str.lower,
             help="Category [movie, tv, sports, fanres, book, game, music, xxx]",
             choices=["movie", "tv", "sports", "fanres", "book", "game", "music", "xxx"],
             dest="manual_category",
@@ -724,6 +725,7 @@ class Args:
             "--type",
             nargs=1,
             required=False,
+            type=str.lower,
             help="Type [DISC, REMUX, ENCODE, WEBDL, WEBRIP, HDTV, DVDRIP]",
             choices=["disc", "remux", "encode", "webdl", "web-dl", "webrip", "hdtv", "dvdrip"],
             dest="manual_type",
@@ -743,6 +745,7 @@ class Args:
             "--resolution",
             nargs=1,
             required=False,
+            type=str.lower,
             help="Resolution [2160p, 1080p, 1080i, 720p, 576p, 576i, 480p, 480i, 8640p, 4320p, OTHER]",
             choices=["2160p", "1080p", "1080i", "720p", "576p", "576i", "480p", "480i", "8640p", "4320p", "other"],
         )
