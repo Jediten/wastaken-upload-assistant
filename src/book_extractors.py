@@ -49,6 +49,43 @@ def normalize_series_index(value: str) -> str:
     return str(int(idx)) if idx.is_integer() else str(idx)
 
 
+_OPF_ASIN_SCHEMES = frozenset({"asin", "mobi-asin", "amazon"})
+_ASIN_RE = re.compile(r"[A-Z0-9]{10}")
+_AMAZON_ASIN_RE = re.compile(r"B0[A-Z0-9]{8}")
+_ISBN_SHAPE_RE = re.compile(r"\d{13}|\d{9}[\dX]")
+_PREFIXED_IDENTIFIER_RE = re.compile(r"(?:urn:)?([a-z][a-z-]*):(.+)", re.IGNORECASE)
+
+
+def opf_identifiers(root: ET.Element[Any]) -> tuple[str, str]:
+    """Return the (ISBN, ASIN) named by an OPF's dc:identifier elements.
+
+    The scheme comes from the opf:scheme attribute or from a "scheme:" prefix
+    on the value. A value with no scheme counts only as a checksum-valid ISBN
+    or an Amazon B0 ASIN, so UUIDs and calibre IDs are never read as ISBNs.
+    """
+    labelled_isbn = bare_isbn = asin = ""
+    for elem in root.iter():
+        if elem.tag.split("}")[-1] != "identifier":
+            continue
+        value = (elem.text or "").strip()
+        scheme = (get_attr_ignore_ns(elem, "scheme") or "").strip().lower()
+        if not scheme and (match := _PREFIXED_IDENTIFIER_RE.fullmatch(value)):
+            scheme, value = match.group(1).lower(), match.group(2).strip()
+        cleaned = re.sub(r"[-\s]", "", value).upper()
+        if scheme in _OPF_ASIN_SCHEMES:
+            if not asin and _ASIN_RE.fullmatch(cleaned):
+                asin = cleaned
+        elif scheme == "isbn":
+            if not labelled_isbn and _ISBN_SHAPE_RE.fullmatch(cleaned):
+                labelled_isbn = cleaned
+        elif not scheme:
+            if not bare_isbn and (valid := validate_isbn_checksum(cleaned)):
+                bare_isbn = valid
+            elif not asin and _AMAZON_ASIN_RE.fullmatch(cleaned):
+                asin = cleaned
+    return labelled_isbn or bare_isbn, asin
+
+
 def extract_epub_metadata(epub_path: str) -> dict[str, Any]:
     """Extract metadata from an EPUB zip container's OPF file."""
     metadata: dict[str, Any] = {}
@@ -89,7 +126,6 @@ def extract_epub_metadata(epub_path: str) -> dict[str, Any]:
             author = ""
             language = ""
             date = ""
-            identifier = ""
             description = ""
             publisher = ""
             series = ""
@@ -105,14 +141,6 @@ def extract_epub_metadata(epub_path: str) -> dict[str, Any]:
                     language = (elem.text or "").strip()
                 elif tag_local == "date":
                     date = (elem.text or "").strip()
-                elif tag_local == "identifier":
-                    val = (elem.text or "").strip()
-                    if val.lower().startswith("urn:isbn:"):
-                        identifier = val[9:]
-                    elif val.lower().startswith("isbn:"):
-                        identifier = val[5:]
-                    elif not identifier:
-                        identifier = val
                 elif tag_local == "description":
                     description = (elem.text or "").strip()
                 elif tag_local == "publisher":
@@ -134,10 +162,11 @@ def extract_epub_metadata(epub_path: str) -> dict[str, Any]:
                 match = re.search(r"\b\d{4}\b", date)
                 if match:
                     metadata["year"] = match.group(0)
-            if identifier:
-                cleaned_id = re.sub(r"[^\d]", "", identifier)
-                if len(cleaned_id) in (10, 13):
-                    metadata["isbn"] = cleaned_id
+            isbn, asin = opf_identifiers(root)
+            if isbn:
+                metadata["isbn"] = isbn
+            if asin:
+                metadata["asin"] = asin
             if description:
                 metadata["overview"] = description
             if publisher:
@@ -329,7 +358,6 @@ def extract_mobi_metadata(mobi_path: str) -> dict[str, Any]:
                 author = ""
                 language = ""
                 date = ""
-                identifier = ""
                 description = ""
                 publisher = ""
 
@@ -343,12 +371,6 @@ def extract_mobi_metadata(mobi_path: str) -> dict[str, Any]:
                         language = (elem.text or "").strip()
                     elif tag_local == "date":
                         date = (elem.text or "").strip()
-                    elif tag_local == "identifier":
-                        val = (elem.text or "").strip()
-                        if val.lower().startswith("urn:isbn:"):
-                            identifier = val[9:]
-                        elif val.lower().startswith("isbn:"):
-                            identifier = val[5:]
                     elif tag_local == "description":
                         description = (elem.text or "").strip()
                     elif tag_local == "publisher":
@@ -364,10 +386,11 @@ def extract_mobi_metadata(mobi_path: str) -> dict[str, Any]:
                     match = re.search(r"\b\d{4}\b", date)
                     if match:
                         metadata["year"] = match.group(0)
-                if identifier:
-                    cleaned_id = re.sub(r"[^\d]", "", identifier)
-                    if len(cleaned_id) in (10, 13):
-                        metadata["isbn"] = cleaned_id
+                isbn, asin = opf_identifiers(root)
+                if isbn:
+                    metadata["isbn"] = isbn
+                if asin:
+                    metadata["asin"] = asin
                 if description:
                     import html
 
