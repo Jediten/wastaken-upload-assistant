@@ -759,6 +759,7 @@ const argumentSections = [
       { flag: "--comparison_index", placeholder: "N" },
       "--imghost",
       "--skip-imagehost-upload",
+      "--skip-screens",
       "--vapoursynth",
     ],
   },

@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
+from src.meta import Meta
 from src.uploadscreens import upload_image_task
 
 
@@ -21,7 +22,7 @@ def _upload(tmp_path: Path, host: str, config_key: str, payload: object) -> dict
     client.__aexit__ = AsyncMock(return_value=None)
     client.post = AsyncMock(return_value=response)
     with patch("src.uploadscreens.httpx.AsyncClient", return_value=client):
-        return asyncio.run(upload_image_task((str(image), host, {"DEFAULT": {config_key: "test-key"}}, None)))
+        return asyncio.run(upload_image_task((str(image), host, {"DEFAULT": {config_key: "test-key"}}, Meta())))
 
 
 _FULL = "https://img.example.invalid/cover.jpg"
@@ -39,7 +40,7 @@ def test_small_cover_without_medium_uses_full_image_url(tmp_path: Path, host: st
 
 
 def test_onlyimage_small_cover_without_medium_uses_full_image_url(tmp_path: Path) -> None:
-    result = _upload(tmp_path, "onlyimage", "onlyimage_api", {"success": True, "data": {"url": _FULL, "url_viewer": _VIEWER, "image": {"url": _FULL}}})
+    result = _upload(tmp_path, "onlyimage", "onlyimage_api", {"file": {"url": _FULL}, "url_viewer": _VIEWER})
     assert result["status"] == "success"
     assert result["img_url"] == _FULL
     assert result["raw_url"] == _FULL
