@@ -201,6 +201,10 @@ async def find_torrent_on_trackers(meta: Meta, config: dict[str, Any], client: C
     if not feature_enabled(config):
         return None
 
+    if meta.category == "BOOK" and not meta.audiobook:
+        logger.debug("[torrentsearch] ebook hashes quickly; skipping the tracker search")
+        return None
+
     filelist = cast("list[str]", meta.filelist or [])
     if not filelist or meta.path is None:
         logger.debug("[torrentsearch] no local filelist yet; leaving torrent creation to mkbrr")
