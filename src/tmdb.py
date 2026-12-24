@@ -968,6 +968,11 @@ async def get_tmdb_id(
     return tmdb_id, category
 
 
+def _has_release_date(media_data: dict[str, Any], category: str | None) -> bool:
+    """TMDB leaves the date out for a while after an entry is created, so a reply without one is not worth keeping."""
+    return bool(media_data.get("release_date" if category == "MOVIE" else "first_air_date"))
+
+
 async def tmdb_other_meta(
     tmdb_id: int | None,
     path: str | None = None,
@@ -1073,7 +1078,7 @@ async def tmdb_other_meta(
         cache_key = json.dumps({"category": category, "id": tmdb_id}, sort_keys=True)
         cached_media = await cache.get("tmdb", "main", cache_key)
         media_data: dict[str, Any]
-        if not is_cache_miss(cached_media) and isinstance(cached_media, dict):
+        if not is_cache_miss(cached_media) and isinstance(cached_media, dict) and _has_release_date(typing_cast(dict[str, Any], cached_media), category):
             media_data = typing_cast(dict[str, Any], cached_media)
         else:
             response = await client.get(main_url, params={"api_key": tmdb_api_key})
@@ -1083,7 +1088,8 @@ async def tmdb_other_meta(
             except Exception:
                 logger.info(f"[bold red]Failed to fetch media data: {response.status_code}[/bold red]")
                 return {}
-            await cache.set("tmdb", "main", cache_key, media_data)
+            if _has_release_date(media_data, category):
+                await cache.set("tmdb", "main", cache_key, media_data)
 
         logger.debug(f"[cyan]TMDB Response: {json.dumps(media_data, indent=2)[:1200]}...")
 
@@ -2095,7 +2101,7 @@ async def set_tmdb_metadata(meta: Meta, filename: str | None = None) -> None:
                 tmdb_metadata = await tmdb_other_meta(
                     tmdb_id=meta.tmdb_id,
                     path=meta.path,
-                    search_year=meta.search_year,
+                    search_year=meta.manual_year or meta.search_year,
                     category=meta.category,
                     imdb_id=meta.imdb_id,
                     manual_language=meta.manual_language if isinstance(meta.manual_language, str) else None,
@@ -2120,6 +2126,8 @@ async def set_tmdb_metadata(meta: Meta, filename: str | None = None) -> None:
                         meta.aka = meta.retrieved_aka
                     break
                 error_msg = f"Failed to retrieve essential metadata from TMDB ID: {meta.tmdb_id}"
+                if tmdb_metadata and tmdb_metadata.get("title"):
+                    error_msg = f"TMDB has no release date for ID {meta.tmdb_id} yet. Set the year with --year, or try again later"
                 logger.debug(f"[bold red]{error_msg}[/bold red]")
                 if attempt < max_attempts:
                     logger.info(f"[yellow]Retrying TMDB metadata fetch in {delay_seconds} seconds... (Attempt {attempt + 1}/{max_attempts})[/yellow]")

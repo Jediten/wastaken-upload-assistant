@@ -106,7 +106,7 @@ async def all_ids(meta: Meta, tvdb_handler: Any, tmdb_manager: TmdbManager) -> M
         tmdb_manager.tmdb_other_meta(
             tmdb_id=meta.tmdb_id,
             path=meta.path,
-            search_year=meta.search_year,
+            search_year=meta.manual_year or meta.search_year,
             category=meta.category,
             imdb_id=meta.imdb_id,
             manual_language=meta.manual_language if isinstance(meta.manual_language, str) else None,
@@ -258,7 +258,7 @@ async def imdb_tmdb_tvdb(meta: Meta, filename: str, tvdb_handler: Any, tmdb_mana
         tmdb_manager.tmdb_other_meta(
             tmdb_id=meta.tmdb_id,
             path=meta.path,
-            search_year=meta.search_year,
+            search_year=meta.manual_year or meta.search_year,
             category=meta.category,
             imdb_id=meta.imdb_id,
             manual_language=meta.manual_language if isinstance(meta.manual_language, str) else None,
@@ -494,7 +494,7 @@ async def imdb_tmdb(meta: Meta, filename: str, _tvdb_handler: Any, tmdb_manager:
         tmdb_manager.tmdb_other_meta(
             tmdb_id=meta.tmdb_id,
             path=meta.path,
-            search_year=meta.search_year,
+            search_year=meta.manual_year or meta.search_year,
             category=meta.category,
             imdb_id=meta.imdb_id,
             manual_language=meta.manual_language if isinstance(meta.manual_language, str) else None,
